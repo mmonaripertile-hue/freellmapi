@@ -1,0 +1,784 @@
+       ESTILO TIA NASTÁCIA
+                      Manual de padrões de vídeo
+
+                                     padrão oficial
+
+
+
+
+Vídeos verticais de exercícios, corpo e saúde · Narração em português · Versão 1.0 · 23/11/2026
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+COMECE AQUI
+
+Como usar este manual
+Este manual reúne todos os padrões do estilo de vídeo Tia Nastácia: roteiro, narração, visual,
+personagem, elementos gráficos, câmera, legenda na tela, efeitos sonoros, CTA final, legenda do post e
+o procedimento para modelar um vídeo de referência. Com ele, qualquer pessoa consegue produzir um
+vídeo novo que pareça do mesmo perfil.
+Os padrões nasceram da análise de 6 vídeos de referência do formato (quadro a quadro, com medição
+de duração, volume, posição e cores da legenda, frequência de destaques, ritmo da fala e das trocas de
+cena). Os vídeos de referência definem somente o formato e o estilo visual. A personagem é sempre a
+Tia Nastácia da skill personagem-tia-nastacia-2d-vetorial-inflado, nunca a de um vídeo de
+referência. Onde há um número, ele foi medido.
+
+ Seção                                   O que define
+
+ 1. A fórmula                            O que torna o estilo reconhecível, em uma página
+
+ 2. Formato técnico                      Resolução, fps, duração e volume final
+
+ 3. Roteiro                              Estrutura, tipos de roteiro, tamanho, frases-assinatura e exemplo
+
+ 4. Narração                             Áudio MP3 enviado pelo usuário, edição e sincronização
+
+ 5. Identidade visual                    Paleta, fundo, personagem e elementos gráficos
+
+ 6. Câmera e edição                      Abertura, planos, closes, cortes e movimento
+
+ 7. Legenda na tela                      Posição, fonte, cores, palavra a palavra e destaques
+
+ 8. Música, efeitos e mixagem            Música de fundo baixa, efeitos por momento e níveis
+
+ 9. CTA final                            CTA conforme o áudio e a solicitação do usuário
+
+ 10. Legenda do post                     Modelo de texto para publicar
+
+ 11. Modelagem de vídeo de referência    Como trocar quem executa pela Tia mantendo o formato
+
+ 12. Checklist de produção               O passo a passo do vídeo, do roteiro à entrega
+
+ Anexos                                  Como gerar a Tia pelo código da skill e números medidos nas
+                                         referências
+
+
+
+
+                                                                                                             2
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+1
+
+A fórmula do estilo
+     Uma explicação curta e prática sobre o corpo (exercício, postura, primeiros socorros ou mito de
+     academia), narrada em português por uma voz feminina clara e profissional, ilustrada em 2D
+     vetorial inflado sobre fundo azul vivo, com a Tia Nastácia demonstrando cada passo, rótulos
+     coloridos apontando músculos e números, e legenda palavra por palavra numa pílula clara,
+     com as palavras-chave em laranja. O vídeo abre com um gancho de curiosidade ou
+     consequência, mostra o porquê no corpo, entrega o passo a passo ou o resultado e termina com
+     a CTA para seguir a Tia.
+
+
+Os 6 pilares
+    Pilar                  Padrão
+
+    Visual                 Fundo azul vivo em degradê (#2A69DF a #1847A7) com linha de horizonte. Sem cenário, ou
+                           só os objetos que a história pede, em tons de azul. Rótulos em pílulas coloridas com borda
+                           branca.
+
+    Personagem             Tia Nastácia da skill personagem-tia-nastacia-2d-vetorial-inflado: de lado nos exercícios,
+                           de frente quando fala com o público e na CTA. Centralizada e um pouco afastada.
+
+    Legenda                Uma palavra por vez, pílula clara #ECEBEE a ~73% da altura da tela, texto preto;
+                           palavras-chave em laranja #DE7800.
+
+    Voz                   Narração em MP3 fornecida pelo usuário, incluindo a CTA. Não gerar voz. A fala começa no 1º quadro.
+
+
+    Roteiro                Gancho imediato, porquê no corpo, desenvolvimento em etapas numeradas (semanas,
+                           exercícios ou passos), resultado e CTA. Números concretos o tempo todo.
+
+    Som                    Com música de fundo baixa, só para dar ambiência, sem atrapalhar a voz nem os efeitos.
+                           Efeitos sonoros pontuais ligados ao que aparece na tela. Volume final −14 LUFS.
+
+
+
+
+     Gancho: o problema já na        Linha do tempo: título fixo,    Close no músculo citado,         CTA: Tia de frente, faixa
+      tela, rótulo vermelho e 1ª        semana, calendário e        com rótulos de problema e         amarela e botão Seguir
+       legenda em destaque                   contador                       benefício
+
+                 Quadros de exemplo montados com a Tia gerada pela skill, seguindo o layout medido nas referências.
+
+
+
+
+                                                                                                                                  3
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+2
+
+Formato técnico
+    Item                        Padrão
+
+    Formato                     Vertical 9:16, 1080 × 1920 px
+
+    Quadros por segundo         30 fps
+
+    Vídeo / áudio               H.264 (alta qualidade) / AAC 48 kHz estéreo, 192 kbps
+
+    Volume final                −14 LUFS integrado, pico máximo −1 dBTP, faixa dinâmica de 2 a 4 LU
+
+    Duração                       Sem tempo fixo: a duração é definida pelo MP3 enviado pelo usuário, já com a CTA. Todas as
+                                  cenas, legendas e efeitos se encaixam nesse tempo. O vídeo termina ~1 s depois da última
+                                t palavra da CTA, com a Tia ainda em cena. Sem tela final. (Referências: 56 a 79 s, apenas
+                                  como referência.)
+                                r
+
+    Plataformas                 Instagram (Reels) e TikTok. Títulos, rótulos e legenda ficam dentro da área segura
+                                (seção 7).
+
+
+3
+
+Roteiro
+Estrutura
+O tempo do vídeo não é fixo: depende do áudio MP3 enviado pelo usuário. Os blocos abaixo são medidos em
+partes do áudio, não em segundos fixos. Primeiro, analisar o MP3; depois, encaixar cada bloco no trecho em que
+sua fala acontece.
+
+    Parte do áudio          Bloco                O que acontece
+
+    1ª frase                Gancho               A 1ª frase já é a pergunta, a consequência ou o mito. Sem “olá”, sem
+                                                 apresentação. O problema aparece na tela no 1º quadro.
+
+    Início (~20%)           O porquê             O que acontece no corpo, com close no músculo, articulação ou
+                                                 órgão citado e o nome técnico traduzido.
+
+    Meio (~55%)             Desenvolvimento      As etapas numeradas: Semana 1 a 4, exercício 1, 2, 3, passo a passo
+                                                 ou os dados do estudo. Uma ideia por etapa.
+
+    Antes do fim (~15%)     Resultado            O que muda no fim (“Depois de 30 dias…”, “Ou seja…”), com rótulos
+                                                 verdes de benefício.
+
+    Fim do áudio            Compartilhar +       Opcional: “Manda para aquele amigo que…”. Em seguida, a CTA
+                            CTA                  obrigatória (seção 9).
+
+
+
+
+                                                                                                                           4
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+Os 4 tipos de roteiro
+ Tipo                        Como funciona                                                      Exemplo de referência
+
+ A · Desafio de 30 dias      Pergunta sobre o resultado de fazer um exercício todos os          Panturrilha 30 dias;
+                             dias por 30 dias. Linha do tempo Semana 1 a 4 com                  caminhada do elefante
+                             calendário, repetições subindo e o que se sente em cada
+                             fase. Termina no resultado.
+
+ B · Comparação com          “O que ___ mais: X ou Y?”. Pesquisadores, como testaram,           Caminhar na subida ou
+ estudo                      os números de cada lado e uma virada (“Então X é melhor?           correr
+                             Olha só:”) que inverte a expectativa. Fecha com “Ou seja…”.
+
+ C · Emergência / o que      Fato surpreendente sobre o corpo, o erro comum (X                  O que fazer num
+ fazer                       vermelho), o jeito certo (check verde) e os passos em              desmaio
+                             ordem, com um alerta final.
+
+ D · Mito + rotina           Nomeia o problema, derruba o mito, mostra o músculo                Pneuzinho; anteversão
+ numerada                    envolvido e entrega uma rotina de 3 ou 4 exercícios (“Salve        pélvica
+                             esta rotina…”), cada um com tempo ou repetições. Pode
+                             incluir um teste rápido.
+
+
+Tamanho e escrita
+• O roteiro tem o tamanho que o assunto pede; a duração acompanha o MP3 enviado pelo usuário. Só como
+  referência: cada ~25 palavras rendem ~10 s de áudio (140–180 palavras ≈ 55–70 s).
+• Frases curtas, uma ideia por frase (cada frase vira uma cena ou um rótulo). Português do Brasil no
+  formal do dia a dia: nem gíria, nem texto de redação. Sem palavrão.
+• Números concretos em tudo: dias, séries, repetições, segundos, porcentagens, calorias (“2 séries de
+  20 repetições”, “12% de inclinação”, “40% contra 33%”).
+• Nome técnico sempre acompanhado da tradução (“os oblíquos, os músculos que descem na
+  diagonal das costelas até o quadril”).
+• Fala com “você”. Benefícios com cautela: “pode ajudar”, “pode parecer”, “pode começar a diminuir”.
+  Nada de promessa médica.
+• Textos dentro da tela (títulos e rótulos) em português e curtos: 1 a 3 palavras.
+
+Frases-assinatura (usar com naturalidade)
+ Momento               Frase
+
+ Gancho                “O que acontece com ___ se você fizer ___ todos os dias durante 30 dias?” · “O que queima
+                       mais ___: ___ ou ___?” · “Essa ___ tem nome.” · “Sua ___ não é tão ___ quanto parece.”
+
+ Etapas                “Semana 1:” · “Na semana 2, …” · “Primeiro:” · “Segundo:” · “Terceiro e último:”
+
+ Virada                “Então ___ é melhor? Olha só:” · “Quer fazer um teste?” · “Mas se você…”
+
+ Explicação            “Isso acontece porque…” · “Ou seja, …” · “Isso pode ser um sinal de ___.”
+
+ Rotina                “Economize seu tempo e salve esta rotina de 3 passos para fazer durante 30 dias.”
+
+ Resultado             “Depois de 30 dias, …”
+
+ Compartilhar          “Manda para aquele amigo que ___.”
+
+
+
+
+                                                                                                                        5
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+Exemplo de referência: “Subida ou correr?” (tipo B)
+
+     O que queima mais gordura: caminhar na subida ou correr? Pesquisadores compararam as duas
+     atividades em laboratório, usando as mesmas pessoas. Em um dia, elas caminharam por 30 minutos na
+     esteira com 12% de inclinação. No outro, correram até gastar a mesma energia. O resultado: cerca de
+     300 calorias em cada teste. Mas, correndo, levaram apenas 24 minutos. Então correr é melhor? Olha só:
+     na caminhada inclinada, 40% da energia veio da gordura. Já na corrida, foram apenas 33%. Isso
+     acontece porque, em ritmos mais leves, o corpo usa proporcionalmente mais gordura. Quando você
+     acelera, ele depende mais dos carboidratos. Ou seja: correr economiza tempo, mas caminhar na subida
+     pode usar uma proporção maior de gordura durante o exercício. Manda para aquele amigo que acha
+     que só correr queima gordura. Cansado de consumir besteira no Instagram? Seguir a Tia Nastácia pode
+     te ajudar!
+
+                               Texto transcrito das legendas do vídeo de referência (~145 palavras, 65,7 s).
+
+
+4
+
+Narração
+    Item                            Padrão
+
+    Idioma                          Português do Brasil
+
+    Voz                             Usar exclusivamente a narração pronta em MP3 enviada pelo usuário, incluindo a CTA. Não
+                                    gerar, substituir ou clonar a voz no ElevenLabs ou em outro sintetizador.
+
+
+
+ Fidelidade ao áudio                Preservar a voz, as falas, a pronúncia e a interpretação do áudio recebido. Editar o vídeo
+                                    conforme essa narração.
+
+ Procedimento de edição             Importar o MP3, analisar o conteúdo e sincronizar cenas, movimentos, rótulos, legendas e
+                                    efeitos. Se faltar o áudio, solicitar ao usuário; não gerar narração.
+
+
+
+    Ritmo                           Acompanhar o ritmo do MP3 recebido (referência: 140 a 165 palavras por minuto). Ajustar
+                                    silêncios apenas quando necessário, preservando a fala.
+
+    Início                          A fala começa no primeiro quadro (nas referências, a 1ª palavra aparece em até
+                                    0,25 s).
+
+    Pausas permitidas               ~0,3 s na troca de etapa (semana, exercício, passo) e ~0,4 s antes da CTA.
+
+ Conferência da fala                Transcrever e conferir as palavras e os números do MP3. Se houver erro na narração, solicitar
+                                    um arquivo corrigido ao usuário. Não regenerar trechos nem modificar as falas por conta
+                                    própria.
+
+    Tempos das palavras             Obter o início e o fim de cada palavra por transcrição ou alinhamento do MP3 para sincronizar
+                                    a legenda com a fala.
+
+
+5
+
+Identidade visual
+Paleta
+
+
+
+
+Fundo topo        Fundo base    Legenda        Destaque       Semana         Números         Marinho           Problema   Benefício
+#2A69DF           #1847A7       #ECEBEE        #DE7800        #F07918        #FFC83B         #0A1C54           #E8263A    #22AA64
+
+
+
+                                                                                                                                      6
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+• Fundo sempre azul vivo, em degradê vertical (mais claro em cima), com uma linha de horizonte fina
+  (#346ACE) a ~46% da altura e o chão um tom mais escuro. Nunca fundo branco.
+• Cenário mínimo. Na maior parte do vídeo não há cenário: só a Tia no azul. Quando a história pede
+  (esteira, cadeira, banquinho, parede, cozinha), os objetos são desenhados em azul e azul-marinho, na
+  mesma família do fundo, para a Tia saltar.
+• A cor tem significado: vermelho = problema, dor, músculo tenso, erro; verde = benefício, jeito certo;
+  amarelo = números e destaque positivo; laranja = semana/etapa; azul-claro e roxo = categorias e
+  instruções.
+• Exceção registrada: cena de “dentro do corpo” (metabolismo, ritmo) pode usar fundo vermelho com
+  listras horizontais.
+• Estilo 2D vetorial chapado, contorno escuro, sombras em dois tons e brilhos de vinil; nada de textura
+  ou realismo.
+
+Personagem
+ Item                  Padrão
+
+ Quem é                A Tia Nastácia da skill personagem-tia-nastacia-2d-vetorial-inflado: mulher negra
+                       brasileira, corpo atlético e encorpado, boneco articulado de vinil. Lenço vermelho com
+                       margaridas e laço, argolas de ouro, regata amarela com viés branco, short preto com faixa
+                       vermelha, tênis brancos com risco amarelo. Ela é sempre a mesma: só mudam pose,
+                       expressão e posição.
+
+ Vistas                De lado em todo exercício, caminhada ou subida (a física fica correta). De frente quando
+                       fala direto com o público e na CTA. De costas só quando o assunto é a parte de trás do
+                       corpo.
+
+ Posição               Centralizada na horizontal, um pouco afastada: no plano geral ocupa ~55 a 65% da altura
+                       da tela. A cabeça e a parte do corpo em ação nunca ficam atrás de títulos ou da legenda.
+
+ Física                Joelho só dobra para trás; cotovelo para a frente; braço oposto à perna ao andar; pés
+                       paralelos ao chão; nenhum cotovelo para fora nem perna abrindo para o lado. Exercício
+                       animado em repetições contínuas, como fantoche.
+
+ Expressões            Feliz (padrão), satisfeita (olhos fechados em arco, no alongamento e no alívio), falando
+                       (boca em O, de frente). Esforço e dor aparecem nos efeitos (calor, zigue-zagues), não em
+                       careta exagerada.
+
+ Anatomia              Músculo citado = forma de músculo vermelha estriada com contorno branco, desenhada
+                       sobre a parte do corpo (mostrar o músculo, não um círculo). Coluna, cérebro e fluxo de
+                       sangue = corpo azul translúcido com esqueleto branco e linha vermelha.
+
+ Outros                Só quando a história exige (ex.: pessoa desmaiada). Mesmo estilo inflado, roupas em cores
+ personagens           diferentes das da Tia (verde, roxo), sem roubar a cena.
+
+
+
+
+                                                                                                                   7
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+
+                  A Tia gerada pela skill: de lado, de frente, de costas e numa pose de exercício (subindo degrau).
+
+
+Elementos gráficos
+ Elemento                  Como é e onde fica (quadro de 1080 × 1920)
+
+ Título fixo               Nome do exercício ou assunto (“Caminhada do elefante”, “Fluxo de sangue”). Pílula
+                           branca, borda preta fina, texto preto Inter Bold ~40 px, centro a ~172 px do topo. Fica
+                           enquanto o assunto durar.
+
+ Semana / etapa            Pílula laranja #F07918 com borda branca e texto branco em caixa alta (“SEMANA 2”),
+                           canto superior esquerdo (~330 px do topo).
+
+ Calendário                Folhinha com faixa vermelha “DIA” e o número grande, canto superior direito. O número
+                           avança com a história.
+
+ Contador                  Número amarelo grande com contorno azul-marinho + “REPS / PERNA” + barra de
+                           progresso, canto inferior direito, contando junto com a Tia.
+
+ Número do                 Algarismo gigante (1, 2, 3…) branco translúcido (~18%) atrás da Tia, na metade de cima da
+ exercício                 tela.
+
+ Rótulos (callouts)        Pílula colorida com borda branca e texto branco em caixa alta, ligada por uma linha fina
+                           a um ponto no corpo. Entram com “pop” e saem com fade. No máximo 2 ou 3 ao mesmo
+                           tempo.
+
+ Ícones e efeitos          Check verde e X vermelho; setas amarelas de direção (sangue, movimento); brilho laranja de calor +
+                           zigue‐zagues brancos para dor e rigidez; gotas amarelas de gordura; relógio circular; velocímetro;
+                           barras com porcentagem; “?” coloridos; selo “SALVO”; confete na CTA, quando couber.
+
+
+
+ Regra da faixa            Nada importante (rótulo, número, rosto) entre ~1340 e ~1460 px de altura: é a faixa da
+                           legenda.
+
+
+
+
+                                                                                                                                8
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+6
+
+Câmera e edição
+• Abertura: o vídeo abre no meio da ação, com o problema já desenhado (ex.: Tia curvada com as
+    costas em brasa e o rótulo vermelho) e a legenda na 1ª palavra. Sem tela de título e sem logo.
+• Plano geral parado: a câmera fica quase parada; o movimento vem da Tia (repetições em loop,
+    gestos) e dos gráficos entrando e saindo. Nada fica congelado.
+• Close só no que importa: quando a fala cita um músculo, articulação ou órgão, corte seco ou zoom
+    rápido (~0,3 s) para o detalhe (panturrilha, joelho, lombar), e volta para o plano geral quando a ideia
+    muda.
+• Troca visual a cada ~3 a 5 s (nas referências, a mediana entre trocas foi de 3,8 a 5,7 s): novo plano,
+    nova etapa, novo rótulo ou novo número. A imagem muda quando a ideia muda.
+• Corte seco entre cenas e etapas. Na troca de semana ou exercício, corte seco + troca do número, da
+    pílula e do calendário.
+• Comparações lado a lado (X × Y): duas Tias em cena, cada uma com sua pílula de cor, e os números
+    em barras entre elas.
+• Ponte para a CTA: corte para a Tia de frente, centralizada, falando direto com o público.
+
+
+
+
+     Close no músculo citado      Rotina numerada: número   Comparação X × Y com      Abertura no problema
+                                       gigante ao fundo           barras
+
+
+
+
+                                                                                                              9
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+7
+
+Legenda na tela
+    Item                  Padrão (medidas num quadro de 1080 × 1920)
+
+    Posição               Centralizada. Centro da pílula a ~1398 px do topo (~73% da altura); pílula de ~76 px de
+                          altura (de ~1360 a ~1436 px). Fica acima dos botões e da descrição do Reels/TikTok.
+
+    Fonte                 Inter Bold (ou sem serifa equivalente), ~62 px, em Title Case (Primeira Letra Maiúscula).
+
+    Pílula                Retângulo claro #ECEBEE, cantos arredondados de ~14 px, ~24 px de folga dos lados, justo
+                          na palavra. Sem borda.
+
+    Cores                 Texto preto #0B0B13. Palavra-chave em laranja #DE7800, na mesma pílula.
+
+    Palavra a palavra     Uma palavra por vez, entrando exatamente no instante em que é falada e saindo
+                          quando a próxima entra. Nas pausas a pílula some e espera a fala voltar. Números
+                          aparecem em algarismos (“30”, “12%”).
+
+    Destaques             Palavras-chave em laranja: músculos, problema, benefício, números, nome do exercício,
+                          a palavra da virada e “Nastácia” na CTA. Cerca de 1 em cada 4 a 5 palavras (~1 a cada 2
+                          s).
+
+    Animação              Entrada com “pop” curto (escala ~90% 100% em ~0,1 s). Sem som de pop na legenda.
+
+
+
+
+                  Palavra comum: texto preto                                   Palavra-chave: texto laranja
+
+
+Exemplo de sequência (início do exemplo da seção 3)
+“O” · “Que” · “Queima” · “Mais” · “Gordura” · “Caminhar” · “Na” · “Subida” · “Ou” · “Correr” ·
+“Pesquisadores” · “Compararam”… (em laranja, as palavras-chave)
+
+
+8
+
+Música, efeitos sonoros e mixagem
+Música de fundo
+• Todo vídeo tem música de fundo baixa, do começo ao fim: cerca de 18 a 20 dB abaixo da voz.
+• Criar a trilha instrumental por código, usando síntese sonora. Preferir músicas relativamente calmas, leves e discretas,
+sem voz cantada ou melodia que dispute com a narração.
+• Como alternativa, buscar no YouTube uma música que combine melhor com o vídeo, com licença adequada para
+publicação. Nunca criar música no ElevenLabs.
+• A trilha começa no 1º quadro e termina com o vídeo, com fade de ~0,5 s e volume constante.
+
+
+
+
+                                                                                                                        10
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+Efeitos sonoros
+    Momento na tela                            Efeito
+
+    Rótulo ou ícone entrando                   Pop suave e curto (não em toda legenda)
+
+    Zoom ou corte para close                   Whoosh curto
+
+    Check verde / jeito certo                  Ding ou brilho
+
+    X vermelho / erro comum                    Buzzer curto e leve
+
+    Dor, rigidez, calor                        Estalo seco ou chiado quente discreto
+
+    Repetições e contador                      Clique a cada repetição contada
+
+    Troca de semana / calendário               Virada de página
+
+    Timer e relógio                            Tique-taque
+
+    Emergência                                 Alerta curto (sem sirene alta)
+
+    Confete na CTA                             Fanfarra curta ou estouro de confete
+
+    Botão “Seguir” na CTA                      Clique de botão
+
+
+Mixagem
+    Elemento              Nível e tratamento
+
+    Voz                   Elemento principal, no centro (mono), clara e presente, sem reverb.
+
+    Música                ~18 a 20 dB abaixo da voz, estéreo, agudos suaves; volume constante, baixa o bastante para
+                          nunca cobrir a voz nem os efeitos.
+
+    Efeitos               ~12 a 15 dB abaixo da voz (acima da música); nunca por cima de uma palavra-chave.
+
+    Final                 −14 LUFS integrado, pico de no máximo −1 dBTP. Fade de ~0,2 s no fim.
+
+
+9
+
+CTA final (obrigatória)
+Todo vídeo termina com a CTA presente no MP3 ou indicada pelo usuário. Antes dela, quando couber, entra a
+chamada de compartilhar. Não alterar as falas nem escolher a CTA por conta própria. Exemplos de chamadas:
+
+
+
+     “Você acabou de assistir mais um vídeo da Tia Nastácia. Me siga para receber um exercício por dia, sem
+     academia e sem aparelho.”
+
+
+
+     “Cansado de consumir besteira no Instagram? Seguir a Tia Nastácia pode te ajudar!”
+
+• Controle: não existe alternância obrigatória nem ordem entre as chamadas. Usar exatamente a CTA enviada ou
+solicitada pelo usuário para cada vídeo.
+• Visual: manter a mesma animação. Tia de frente, centralizada; faixa amarela “SIGA A TIA NASTÁCIA” no topo (~196
+px); pílula azul‐marinho com foto do perfil, “@tianastacia.dicas” e botão vermelho “Seguir”, clicado e transformado em
+“Seguindo” (cinza). A Tia aponta para o botão ou faz pose de bíceps. Manter o confete quando adequado à CTA.
+
+
+• A legenda da CTA segue a seção 7, com “Nastácia” em laranja.
+
+
+                                                                                                                         11
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+
+10
+
+Legenda do post
+Quando o vídeo é aprovado, ele sai junto com a legenda do post, nesta estrutura:
+
+ #         Parte                 Como fazer
+
+ 1         Gancho                1 linha forte, com 1 emoji.
+
+ 2         Resumo                1 a 2 linhas com o que o vídeo mostra, sem entregar tudo.
+
+ 3         Dica                  1 linha com a ideia central ou a rotina resumida.
+
+ 4         Pergunta              Uma pergunta para gerar comentários, com o emoji de mão apontando para baixo.
+
+ 5         Compartilhar          Chamada para salvar e mandar para alguém.
+
+ 6         Hashtags              No máximo 5 hashtags do assunto, em minúsculas e sem acento.
+
+
+Exemplo (vídeo “Subida ou correr?”)
+
+     Correr ou caminhar na subida: qual queima mais gordura? [emoji de tênis]
+
+
+     Pesquisadores colocaram as mesmas pessoas nas duas atividades… e o resultado surpreende.
+
+
+     Correr economiza tempo, mas a subida pode usar mais gordura como combustível.
+
+
+     Você é time subida ou time corrida? Conta aqui nos comentários [emoji de mão para baixo]
+
+
+     Salva pra lembrar e manda pra aquele amigo que só corre.
+
+
+     #caminhada #emagrecimento #esteira #queimargordura #exercicio
+
+
+11
+
+Modelagem de vídeo de referência
+Quando chegar um vídeo de referência (uma pessoa, um boneco ou outro personagem executando
+exercícios ou explicando algo), ele é refeito neste estilo com a Tia Nastácia executando tudo no lugar
+de quem aparece. Procedimento:
+
+ #         Etapa                       O que fazer
+
+ 1         Decupar a referência        Anotar, em ordem: cada exercício ou ação, o movimento exato (início, meio e
+                                       fim), o lado do corpo, o número de repetições ou o tempo, e o texto/fala de
+                                       cada trecho.
+
+ 2         Trocar quem executa         Substituir a pessoa ou personagem pela Tia da skill, fazendo os mesmos
+                                       movimentos, na mesma ordem e com o mesmo número de repetições.
+                                       Exercício de lado; fala com o público de frente. A física humana da seção 5 vale
+                                       sempre.
+
+ 3         Não copiar a                Nada da pessoa da referência passa para a Tia: roupa, cabelo, corpo, rosto e
+           aparência                   acessórios são sempre os da skill. Também não copiar logo, marca d'água,
+                                       música ou texto original.
+
+     Regra de substituição: quando o usuário enviar um vídeo de referência, trocar apenas a skin do personagem pela Tia
+     Nastácia, preservando as proporções na cena, poses, enquadramento, movimentos, amplitude, ritmo e repetições do
+     original. Manter a identidade visual da Tia.
+
+
+                                                                                                                          12
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+ #      Etapa                       O que fazer
+
+ 4      Reescrever o roteiro        Adaptar a estrutura visual a um dos 4 tipos (seção 3), conforme o roteiro e o áudio
+                                    enviados. Conferir a informação e não alterar a narração sem autorização.
+
+
+
+ 5      Levar para o azul           Fundo azul padrão; cenário reduzido aos objetos que o exercício exige (cadeira,
+                                    banquinho, parede, esteira), em tons de azul; títulos, semanas, contadores e
+                                    rótulos da seção 5.
+
+ 6      Fechar no padrão            Legenda palavra a palavra (seção 7), efeitos sonoros (seção 8), CTA indicada pelo usuário
+                                    (seção 9) e legenda do post (seção 10).
+
+
+12
+
+Checklist de produção
+ #      Etapa                   O que fazer
+
+ 1      Tema e tipo             Escolher o assunto e o tipo de roteiro (A, B, C ou D). Se houver vídeo de referência,
+                                seguir a seção 11.
+
+ 2      Roteiro                 Seguir o roteiro e o MP3 do usuário: gancho, porquê no corpo, etapas, resultado, compartilhar
+                                (se houver) e CTA conforme a solicitação. Não reescrever as falas sem autorização.
+
+
+
+ 3      Narração                Importar o MP3 pronto fornecido pelo usuário. Não gerar narração no ElevenLabs. Sincronizar
+                                a fala desde o 1º quadro e obter o tempo de cada palavra.
+
+
+
+ 4      Decupagem               Com o MP3 pronto, distribuir as cenas no tempo do áudio: uma cena ou um rótulo
+                                por frase; troca visual a cada ~3–5 s. Marcar closes, rótulos, semanas, contadores, a
+                                virada e a CTA.
+
+ 5      Personagem              Gerar a Tia pela skill (Anexo A) em cada pose. Lado nos exercícios, frente na fala e
+                                na CTA. Centralizada e um pouco afastada. Conferir a física.
+
+ 6      Gráficos                Fundo azul, título fixo, pílula de semana, calendário, contador, número do exercício,
+                                rótulos com as cores de significado e efeitos (seção 5). Nada na faixa da legenda.
+
+ 7      Animação e              Exercícios em repetições contínuas, gráficos com pop e fade, close nos momentos
+        câmera                  importantes, corte seco entre cenas (seção 6).
+
+ 8      Legenda na tela         Uma palavra por vez, Inter Bold ~62 px, pílula #ECEBEE a ~1398 px, sincronizada com a
+                                voz; palavras-chave em laranja #DE7800 (seção 7).
+
+ 9      Som                     Trilha calma por síntese via código ou música licenciada do YouTube (~18–20 dB abaixo da
+                                voz). Nunca criar música no ElevenLabs. Efeitos: ~12–15 dB abaixo da voz.
+
+ 10     Mix e exportação        −14 LUFS, pico máximo −1 dBTP; 1080 × 1920, 30 fps, H.264 + AAC 48 kHz.
+
+ 11     Conferência             Assistir inteiro: personagem igual à skill do 1º ao último quadro, legenda no tempo
+                                exato da fala, nada sobre a legenda, números corretos, CTA presente, sem silêncio
+                                no início.
+
+ 12     Entrega                 Vídeo + roteiro (falas, cenas, câmera, legenda e efeitos) + legenda do post (seção
+                                10).
+
+
+
+
+                                                                                                                                13
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+ANEXO A
+
+Como gerar a Tia pelo código da skill
+A personagem não é desenhada à mão nem por gerador de imagem: ela sai do código da skill
+personagem-tia-nastacia-2d-vetorial-inflado (arquivo tia_nastacia.py, Python puro, gera SVG).
+Assim ela fica idêntica em todas as cenas. Para animar, gera-se um SVG por quadro mudando só os
+ângulos da pose.
+
+  from tia_nastacia import tia_svg
+  tia_svg("lado") # andando (pose padrão)
+  tia_svg("lado", {"coxa_f": 65, "joelho_f": -75, "coxa_t": -8, "joelho_t": 0}) # subindo degrau
+  tia_svg("frente", {"ombro_e": 90, "cotovelo_e": 90, "ombro_d": 90, "cotovelo_d": 90}, "falando")
+  # CTA
+  tia_svg("costas")
+  # PNG: rsvg-convert -h 1150 tia.svg -o tia.png
+
+
+
+ Parâmetro               Uso
+
+ Vista                   “lado” (virada para a direita; para a esquerda, espelhar), “frente” ou “costas”.
+
+ Lado                    tronco (inclinação), coxa_f / coxa_t (+ = para a frente), joelho_f / joelho_t (≤ 0), ombro_f /
+                         ombro_t, cotovelo_f / cotovelo_t (≥ 0). _f = membro da frente, _t = membro de trás.
+
+ Frente / costas         ombro_e / ombro_d (90 = braço na horizontal), cotovelo_e / cotovelo_d (+ = pose de
+                         bíceps; − = mão na barriga), perna_e / perna_d.
+
+ Expressão               “feliz”, “satisfeita” (olhos fechados em arco) ou “falando” (boca em O).
+
+ Encaixe na tela         Sola dos pés em y ≈ 850 do viewBox de 900: alinhar com o chão da cena. Altura da Tia no
+                         plano geral: ~1100 a 1250 px.
+
+
+ANEXO B
+
+Números medidos nos 6 vídeos de referência
+  Base da análise (~6,8 min de vídeo). Servem para entender a “física” do formato. Onde o padrão foi ajustado, vale o das seções
+                                                          anteriores.
+
+ Medida                  Referências                                                  Padrão Tia Nastácia
+
+ Formato                 1080 × 1920, 30 fps em todos                                 Igual
+
+ Duração                 56 a 79 s (mediana ~65 s)                                   Sem tempo fixo: conforme o MP3 enviado
+                                                                                     pelo usuário
+
+ Volume final            −21 a −14 LUFS (os mais recentes em −14)                     −14 LUFS, pico −1 dBTP
+
+ Início da fala          1ª legenda entre 0 e 0,25 s                                  Fala no 1º quadro
+
+ Ritmo da fala           ~130 a 165 palavras/min                                      140 a 165 palavras/min
+
+ Legenda                 1 palavra por vez, pílula #ECEBEE, centro em ~1398           Igual
+                         px, texto preto, destaque laranja #DE7800
+
+ Destaques               ~1 em cada 4 a 5 palavras                                    Igual
+
+ Trocas visuais          Mediana de 3,8 a 5,7 s entre trocas; câmera quase            A cada ~3 a 5 s
+                         parada
+
+
+
+
+                                                                                                                                   14
+ESTILO TIA NASTÁCIA· MANUAL DE PADRÕES
+
+
+
+ Medida                  Referências                                                   Padrão Tia Nastácia
+
+ Fundo                   Azul #2A69DF a #1847A7 com horizonte; 1 cena em               Azul; vermelho só para “dentro do
+                         fundo vermelho listrado                                       corpo”
+
+ Música                  1 de 6 com música alta; demais com voz e efeitos              Trilha calma e baixa, conforme seção 8
+
+ CTA                     6 de 6; as 2 versões aparecem (uma combina as                 Conforme a solicitação do usuário
+                         duas)
+
+ Compartilhar            “Manda para aquele amigo…” em 2 de 6                          Opcional, antes da CTA
+
+
+                                 Estilo Tia Nastácia · Manual de padrões · Versão 1.0 · 23/11/2026
+
+
+
+
+                                                                                                                                15
+
