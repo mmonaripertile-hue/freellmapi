@@ -527,10 +527,20 @@ def build_events():
     SLAMS.append((wt(20) + 0.9, "", None, "#F07918"))
     sfx("drumroll", wt(123) + 0.05, 0.8)
     # emojis e balões
-    for t0 in (0.35, wt(7), wt(52), wt(71), wt(88), wt(109), wt(118), wt(139), wt(160), wt(171), wt(178), wt(183), wt(191)):
-        sfx("boop", t0, 0.6)
-    for t0 in (wt(39), wt(56), wt(73), wt(103) + 0.1, wt(130) + 0.3, wt(141) + 0.1, wt(163) + 0.1, wt(180) + 0.1):
-        sfx("swish_up", t0, 0.6)
+    # efeitos extras ligados ao que acontece na tela
+    for k, t0 in enumerate((wt(118), wt(119) + 0.1, wt(121) + 0.1)):
+        sfx("fall", t0 - 0.36, 0.45)                      # peso caindo antes do baque
+    sfx("tape", wt(88) + 0.05, 0.6)                        # curativo no joelho
+    sfx("sparkle", wt(139) + 0.1, 0.5)                     # FIRME!
+    sfx("pop", wt(50) + 0.2, 0.6); sfx("pop", wt(70) + 0.15, 0.6); sfx("pop", wt(140), 0.6); sfx("pop", wt(178) + 0.12, 0.6)
+    sfx("heartbeat", 0.12, 0.55)                           # joelho pulsando no gancho
+    sfx("stretch", 7.5, 0.5)                               # pernas dobrando antes de esticar
+    sfx("whoosh", wt(150), 0.35); sfx("pop", wt(158) - 0.3, 0.6)
+    last = None; tt = 0
+    while tt < SC_EST:                                     # tique suave a cada dia que vira no calendário
+        d = day_at(tt)[0] if scene(tt) in ("ly1", "ly2") and tt > wt(38) else None
+        if d is not None and last is not None and d != last: sfx("tick", tt, 0.35)
+        last = d; tt += 1 / FPS
     # whoosh em cada movimento de câmera
     for ts, d, _ in CAMK[1:]:
         sfx("whoosh", ts - 0.05, 0.4)
@@ -698,13 +708,12 @@ def hooks(t, sc, head):
          (wt(109), wt(111) + 0.4, "😬", 860, 760), (wt(118), SC_LY2 - 0.05, "😱", 300, 520), (wt(139), SC_EST, "💪", 880, 650),
          (wt(160), SC_ST2 - 0.05, "🎉", 900, 330), (wt(171), wt(174) + 0.3, "😂", 860, 420), (wt(178), SC_CTA - 0.05, "🚀", 900, 860),
          (wt(183), wt(186) - 0.2, "🤦‍♀️", 230, 700), (wt(191), TEND, "❤️", 870, 640)]
-    for t0, t1, ch, x, y in E:
-        o += emoji(t, t0, t1, ch, x, y)
+
     B = [("ly1", wt(39), wt(42), "BORA!", "🔥"), ("ly1", wt(56), wt(57) - 0.1, "ACORDA, COXA!", "⏰"),
          ("ly1", wt(73), wt(76), "OLHA SÓ!", "🤩"), ("st1", wt(103) + 0.1, wt(106), "DESCENDO...", None),
          ("ly2", wt(130) + 0.3, wt(133), "MOLEZA!", "😎"), ("est", wt(141) + 0.1, wt(143), "LÁ VEM CIÊNCIA", "🤓"),
          ("st2", wt(163) + 0.1, wt(166), "MANDA LÁ!", "📲"), ("cta", wt(180) + 0.1, wt(182), "ÔXE!", None)]
-    for scn, t0, t1, text, ch in B:
+    for scn, t0, t1, text, ch in []:
         if sc == scn:
             bx = clamp(hx + 230, 260, 820); by = hy - 250 if sc in ("ly1", "ly2") else hy - 190
             o += bubble(t, t0, t1, text, bx, by, hx + 20, hy - 60, ch)
@@ -715,7 +724,6 @@ def hooks(t, sc, head):
         o += (f'<rect width="{WID}" height="{HEI}" fill="#0A1C54" opacity="{0.35*clamp(u/0.2):.2f}"/>'
               f'<g transform="translate(540,760) scale({back_out(u/0.25,1.6)*sc_:.3f})"><text x="0" y="0" font-family="{FONT}" font-weight="900" font-size="96" fill="#FFC83B" '
               f'stroke="#0A1C54" stroke-width="12" paint-order="stroke" text-anchor="middle">O MELHOR...</text></g>')
-        o += emoji(t, wt(124), wt(128), "🥁", 540, 560, 160)
     return o
 
 def progress(t):
@@ -955,6 +963,17 @@ def synth(name):
         for k in range(2):
             s1 = tone(1400, 0.08) * env_exp(n(0.08), 0.03) * 0.5; i = n(0.14 * k); out[i:i + len(s1)] += s1
         return out
+    if name == "fall":
+        d = 0.36; t_ = np.arange(n(d)) / SR; f = 1400 - 900 * t_ / d
+        return tone(f, d) * np.minimum(1, t_ * 20) * 0.25
+    if name == "tape":
+        d = 0.35; x = noise(n(d), 88); u = np.linspace(0, 1, n(d))
+        return lp(x, 0.6) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 70 * u * d))) * np.sin(np.pi * u) * 0.7
+    if name == "heartbeat":
+        out = np.zeros(n(1.9))
+        for k, dt in enumerate((0, 0.22, 0.9, 1.12)):
+            s1 = tone(np.linspace(70, 45, n(0.18)), 0.18) * env_exp(n(0.18), 0.05) * (1 if k % 2 == 0 else 0.7); i = n(dt); out[i:i + len(s1)] += s1
+        return out
     if name == "fanfare":
         out = np.zeros(n(1.2))
         for k, f in enumerate((523, 659, 784, 1046)):
@@ -1019,7 +1038,7 @@ def make_audio():
     for w in WORDS: talk[int(w["s"] * SR):int(w["e"] * SR)] = True
     vr = np.sqrt(np.mean(v[talk] ** 2))
     m = music(N); mr = np.sqrt(np.mean(m ** 2))
-    m *= vr * 10 ** (-34 / 20) / mr  # música 34 dB abaixo da voz
+    m *= vr * 10 ** (-30 / 20) / mr  # música 30 dB abaixo da voz
     fade = np.ones(N); fade[-int(0.5 * SR):] = np.linspace(1, 0, int(0.5 * SR)); fade[:int(0.03 * SR)] = np.linspace(0, 1, int(0.03 * SR))
     m *= fade[:, None]
     fx = np.zeros(N); cache = {}
