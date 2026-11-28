@@ -21,12 +21,11 @@ def _boca_anim(x, y, expressao, w=10):
     o = MOUTH[0]
     if o < 0.07:
         return _boca0(x, y, "feliz", w)
-    h = 3 + 13 * o
-    # boca de perfil: lábio de cima fixo, maxilar desce com a sílaba
-    return (f'<path d="M{x-9},{y-1} Q{x+1},{y-5} {x+11},{y-3} Q{x+12},{y+h*0.55:.1f} {x+6},{y+h:.1f} '
-            f'Q{x-3},{y+h*0.95:.1f} {x-9},{y-1} Z" fill="#5A1A0C" stroke="{T.C["contorno"]}" stroke-width="3.5" stroke-linejoin="round"/>'
-            f'<path d="M{x-2},{y+h*0.8:.1f} Q{x+3},{y+h*0.55:.1f} {x+7},{y+h*0.8:.1f}" stroke="#D9705A" stroke-width="{2+2*o:.1f}" stroke-linecap="round" fill="none"/>'
-            + (f'<path d="M{x-4},{y-2} L{x+9},{y-3} L{x+9},{y+2} L{x-3},{y+2} Z" fill="#FFFFFF"/>' if o > 0.3 else ""))
+    h = 2.5 + 8 * o
+    # boca de perfil: fica DENTRO do rosto (borda do perfil em ~x+8), maxilar desce com a sílaba, sem língua
+    return (f'<path d="M{x-8},{y-1} Q{x-1},{y-4} {x+6},{y-2} Q{x+6.5},{y+h*0.6:.1f} {x+2},{y+h:.1f} '
+            f'Q{x-4},{y+h:.1f} {x-8},{y-1} Z" fill="#4A140A" stroke="{T.C["contorno"]}" stroke-width="3" stroke-linejoin="round"/>'
+            + (f'<path d="M{x-4},{y-2} L{x+5},{y-2.5} L{x+5},{y+1} L{x-3},{y+1} Z" fill="#FFFFFF"/>' if o > 0.35 else ""))
 T.boca = _boca_anim
 _FRENTE_FALANDO = ('<ellipse cx="0" cy="42" rx="14" ry="12" fill="#7A2A1A" stroke="#6A2010" stroke-width="3"/>'
                    '<path d="M-9,34 Q0,38 9,34 L8,40 Q0,42 -8,40 Z" fill="#FFFFFF"/>')
@@ -34,18 +33,19 @@ def _frente_boca(o):
     if o < 0.07:
         return ('<path d="M-12,40 Q0,46 12,40" fill="none" stroke="#7A2A18" stroke-width="4" stroke-linecap="round"/>'
                 '<path d="M-14,39 Q0,37 14,39" fill="none" stroke="#B8452A" stroke-width="2"/>')
-    ry = 3 + 10 * o; rx = 10 + 5 * o
-    s = f'<ellipse cx="0" cy="{34+ry:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="#7A2A1A" stroke="#6A2010" stroke-width="3"/>'
-    s += f'<ellipse cx="0" cy="{34+ry*1.55:.1f}" rx="{rx*0.55:.1f}" ry="{ry*0.35:.1f}" fill="#D9705A"/>'
-    if o > 0.25:
-        s += f'<path d="M-{rx*0.65:.1f},{35:.1f} Q0,{38:.1f} {rx*0.65:.1f},35 L{rx*0.6:.1f},{35+ry*0.4:.1f} Q0,{36+ry*0.5:.1f} -{rx*0.6:.1f},{35+ry*0.4:.1f} Z" fill="#FFFFFF"/>'
+    ry = 2.5 + 8 * o; rx = 10 + 4 * o
+    s = f'<ellipse cx="0" cy="{35+ry:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="#4A140A" stroke="#6A2010" stroke-width="3"/>'
+    if o > 0.3:  # só os dentes de cima, sem língua
+        s += f'<path d="M-{rx*0.62:.1f},36 Q0,38.5 {rx*0.62:.1f},36 L{rx*0.55:.1f},{36+ry*0.35:.1f} Q0,{37+ry*0.4:.1f} -{rx*0.55:.1f},{36+ry*0.35:.1f} Z" fill="#FFFFFF"/>'
     return s
 _tenis0 = T.tenis_lado
 T.tenis_lado = lambda x, y, inc: _tenis0(x, y, inc + _CUR_FOOT[0])
 _perna0 = T.perna
+TOWEL_LOCAL = [""]
 def _perna(x, y, coxa, joelho, atras=False):
     _CUR_FOOT[0] = 0 if atras else FOOT[0]
-    return _perna0(x, y, coxa, joelho, atras)
+    pre = "" if atras else TOWEL_LOCAL[0]
+    return pre + _perna0(x, y, coxa, joelho, atras)
 T.perna = _perna
 
 def tia(vista, pose, mouth, blink=0.0, foot=0.0, sombra=True):
@@ -211,6 +211,7 @@ MAT_Y = 1178
 def ly_xy(px, py):  # ponto do viewBox da Tia -> tela (Tia deitada de barriga para cima)
     return LY_X + LY_S * (py - 505), LY_Y - LY_S * (px - 200)
 KNEE_W = ly_xy(*T._pt(210, 511, 5, 165))
+TOWEL_CY = KNEE_W[1] + 34 * 1.22 + 44 - 6
 FOOT_W = ly_xy(*T._pt(210, 511, 0, 330))
 THIGH_W = ly_xy(*T._pt(210, 511, 6, 110))
 
@@ -257,13 +258,17 @@ def lying_pose(t, st):
     return dict(tronco=0.6 * br, coxa_f=cf, joelho_f=jf, coxa_t=ct, joelho_t=jt,
                 ombro_f=4 + 1.2 * br, cotovelo_f=6, ombro_t=-3, cotovelo_t=4)
 
-def towel_svg(x, y, r, sc=1, op=1):
+def towel_svg(x, y, r, sc=1, op=1, sq=1.0):
     if op <= 0: return ""
+    # amassa a partir da base (apoiada no colchonete)
+    return (f'<g transform="translate(0,{y+r:.1f}) scale(1,{sq:.3f}) translate(0,{-(y+r):.1f})">' + _towel(x, y, r, sc, op) + '</g>')
+def _towel(x, y, r, sc, op):
     sp = " ".join(f"{x + r*0.85*(1-k/40)*math.cos(k*0.55):.1f},{y + r*0.85*(1-k/40)*math.sin(k*0.55):.1f}" for k in range(40))
     return (f'<g transform="translate({x:.0f},{y+r:.0f}) scale({sc:.3f}) translate({-x:.0f},{-y-r:.0f})" opacity="{op:.2f}">'
-            f'<rect x="{x-r*2.6:.0f}" y="{y-r:.0f}" width="{r*2.6:.0f}" height="{r*2:.0f}" rx="{r*0.4:.0f}" fill="#BFD4FF" stroke="#0A1C54" stroke-width="5"/>'
+            f'<ellipse cx="{x:.0f}" cy="{y+r-4:.0f}" rx="{r*1.25:.0f}" ry="10" fill="#0A1C54" opacity="0.3"/>'
             f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="#DCE8FF" stroke="#0A1C54" stroke-width="5"/>'
-            f'<polyline points="{sp}" fill="none" stroke="#7FA2E8" stroke-width="4"/></g>')
+            f'<polyline points="{sp}" fill="none" stroke="#7FA2E8" stroke-width="5" stroke-linecap="round"/>'
+            f'<path d="M{x-r*0.55:.0f},{y-r*0.62:.0f} A{r*0.85:.0f},{r*0.85:.0f} 0 0 1 {x+r*0.3:.0f},{y-r*0.8:.0f}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.9"/></g>')
 
 def muscle_quad(op, cf, sleepy):
     """quadríceps vermelho estriado desenhado sobre a coxa (coordenadas da Tia)"""
@@ -291,14 +296,17 @@ def scene_lying(t, mouth, blink):
          f'<rect x="-400" y="{MAT_Y}" width="{WID+800}" height="34" fill="#0A1C54"/>'
          f'<ellipse cx="{LY_X-40}" cy="{MAT_Y-40}" rx="520" ry="26" fill="#0A1C54" opacity="0.22"/>')
     # toalha: sai deslizando e volta quicando
-    tx, ty, tr_ = KNEE_W[0] + 10, MAT_Y - 52, 40
+    tx, ty, tr_ = KNEE_W[0] + 4, TOWEL_CY, 44
     if scene(t) == "ly1" and 7.75 <= t < wt(27) + 0.5:
         if t < 8.15: tx += 900 * ease_io((t - 7.75) / 0.4)
         elif t < wt(27): tx = -999
         else: ty -= 140 * (1 - back_out((t - wt(27)) / 0.45, 2.5))
-    tsc = 1 - 0.07 * max(0, st["press"])  # toalha amassa no aperto
-    s += towel_svg(tx, ty + 2 * (1 - tsc) * 30, tr_, 1) if tx > -500 else ""
+    tsc = 1 - 0.16 * max(0, st["press"])  # toalha amassa no aperto
+    # toalha (tela) convertida para as coordenadas da Tia e inserida antes da perna da frente
+    tw_ = towel_svg(tx, ty, tr_, 1, 1, tsc) if tx > -500 else ""
+    TOWEL_LOCAL[0] = f'<g transform="translate(200,505) rotate(90) scale({1/LY_S:.5f}) translate({-LY_X},{-LY_Y})">{tw_}</g>' if tw_ else ""
     body = tia("lado", p, mouth, blink, st["foot"], sombra=False)
+    TOWEL_LOCAL[0] = ""
     extra = ""
     if scene(t) == "ly1":
         sc_, op_ = pop(t, wt(53), wt(57) - 0.2)
@@ -637,7 +645,7 @@ def frame_svg(t, fi):
         w, st, p = scene_lying(t, mouth, blink); world += w
         kx, ky = ly_xy(*T._pt(210, 511, p["coxa_f"], 165)); K = C2(kx, ky - 30)
         fx, fy = ly_xy(*T._pt(*T._pt(210, 511, p["coxa_f"], 165), p["coxa_f"] + p["joelho_f"], 160)); F = C2(fx + 20, fy - 40)
-        th = C2(*ly_xy(*T._pt(210, 511, p["coxa_f"], 120))); TW = C2(KNEE_W[0] + 10, MAT_Y - 52)
+        th = C2(*ly_xy(*T._pt(210, 511, p["coxa_f"], 120))); TW = C2(KNEE_W[0] + 4, TOWEL_CY)
         ttl = "Toalha no Joelho"
         if sc == "ly1":
             # gancho
