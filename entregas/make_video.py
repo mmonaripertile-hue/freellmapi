@@ -251,7 +251,7 @@ def lying_pose(t, st):
     cf, jf = lerp(5, 0, v), lerp(-15, 0, v)
     if not st["towel"]: cf, jf = 0, 0
     if b > 0: cf, jf = lerp(cf, 48, b), lerp(jf, -96, b)
-    ct, jt = lerp(0, 46, b), lerp(0, -94, b)
+    ct, jt = lerp(-3, 46, b), lerp(-8, -94, b)  # perna de lá desce e encosta no colchonete
     if scene(t) == "ly2" and wt(137) <= t < wt(139):  # coxa tremendo antes de "já não treme"
         cf += 1.6 * math.sin(t * 2 * math.pi * 14)
     br = math.sin(t * 2 * math.pi / 3.6)
@@ -521,6 +521,21 @@ def build_events():
     sfx("whoosh", SC_ST2 - 0.05); sfx("pop", wt(168)); sfx("crack", wt(171)); sfx("ding", wt(178)); sfx("sparkle", wt(178) + 0.1, 0.6)
     sfx("whoosh", SC_CTA - 0.05); sfx("buzzer", wt(183), 0.55); sfx("pop", wt(186) - 0.3); sfx("click", wt(187) + 0.05)
     sfx("confetti", wt(191)); sfx("fanfare", wt(191), 0.8)
+    # chamadas gigantes de semana (impacto) e suspense antes da semana 4
+    for t0, txt, col in ((wt(38), "SEMANA 1", "#F07918"), (wt(57), "SEMANA 2", "#F07918"), (wt(94), "SEMANA 3", "#F07918"), (wt(128) - 0.05, "SEMANA 4", "#E8263A")):
+        SLAMS.append((t0, txt, None, col)); sfx("riser", t0 - 0.55, 0.6); sfx("impact", t0)
+    SLAMS.append((wt(20) + 0.9, "", None, "#F07918"))
+    sfx("drumroll", wt(123) + 0.05, 0.8)
+    # emojis e balões
+    for t0 in (0.35, wt(7), wt(52), wt(71), wt(88), wt(109), wt(118), wt(139), wt(160), wt(171), wt(178), wt(183), wt(191)):
+        sfx("boop", t0, 0.6)
+    for t0 in (wt(39), wt(56), wt(73), wt(103) + 0.1, wt(130) + 0.3, wt(141) + 0.1, wt(163) + 0.1, wt(180) + 0.1):
+        sfx("swish_up", t0, 0.6)
+    # whoosh em cada movimento de câmera
+    for ts, d, _ in CAMK[1:]:
+        sfx("whoosh", ts - 0.05, 0.4)
+    sfx("whoosh", wt(130) - 0.05, 0.4); sfx("whoosh", wt(136) - 0.05, 0.4); sfx("whoosh", wt(113) - 0.05, 0.4); sfx("whoosh", wt(170) - 0.05, 0.4)
+    sfx("kaching", wt(162) + 0.15, 0.5); sfx("alarm", wt(56), 0.5); sfx("phone", wt(165), 0.5)
     # clique a cada repetição contada
     tt = 0
     while tt < SC_EST:
@@ -634,6 +649,79 @@ def phone_trash(t):
             + "".join(f'<rect x="-50" y="{-96+k*40}" width="{100-(k%2)*30}" height="16" rx="8" fill="#A9C3F5"/>' for k in range(5)) +
             f'</g>' + xmark(850, 760, xs * 1.8, xo, 40) + callout(t, wt(183), wt(186) - 0.2, "BESTEIRA", "#E8263A", 850, 560))
 
+import base64, io
+from PIL import Image, ImageDraw
+_EF = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)
+_EMO = {}
+def emo_uri(ch):
+    if ch not in _EMO:
+        im = Image.new("RGBA", (160, 160), (0, 0, 0, 0)); ImageDraw.Draw(im).text((8, 12), ch, font=_EF, embedded_color=True)
+        im = im.crop(im.getbbox()); b = io.BytesIO(); im.save(b, "PNG")
+        _EMO[ch] = "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+    return _EMO[ch]
+def emoji(t, t0, t1, ch, x, y, size=150):
+    sc, op = pop(t, t0, t1, d=0.3)
+    if op <= 0: return ""
+    u = t - t0; rot = 12 * math.sin(u * 7) * math.exp(-u * 1.5); fy = -18 * u
+    return (f'<g transform="translate({x:.0f},{y+fy:.0f}) rotate({rot:.1f}) scale({sc:.3f})" opacity="{op:.2f}">'
+            f'<image href="{emo_uri(ch)}" x="{-size/2:.0f}" y="{-size/2:.0f}" width="{size}" height="{size}"/></g>')
+def bubble(t, t0, t1, text, x, y, tx, ty, ch=None):
+    """balão de fala em quadrinho, com rabinho apontando para a cabeça da Tia"""
+    sc, op = pop(t, t0, t1, d=0.3)
+    if op <= 0: return ""
+    w = tw(text, 46, 900) + 60 + (70 if ch else 0); h = 96
+    x = clamp(x, w / 2 + 24, WID - w / 2 - 24)
+    dx, dy = tx - x, ty - y
+    wob = 1 + 0.03 * math.sin((t - t0) * 12) * math.exp(-(t - t0) * 2)
+    s_ = (f'<g transform="translate({x:.0f},{y:.0f}) scale({sc*wob:.3f})" opacity="{op:.2f}">'
+          f'<path d="M-24,{h/2-6} L{dx*0.55:.0f},{dy*0.55:.0f} L24,{h/2-6} Z" fill="#FFFFFF" stroke="#0A1C54" stroke-width="7" stroke-linejoin="round"/>'
+          f'<rect x="{-w/2:.0f}" y="{-h/2}" width="{w:.0f}" height="{h}" rx="34" fill="#FFFFFF" stroke="#0A1C54" stroke-width="7"/>'
+          f'<path d="M-22,{h/2-10} L22,{h/2-10}" stroke="#FFFFFF" stroke-width="10"/>'
+          f'<text x="{-35 if ch else 0}" y="16" font-family="{FONT}" font-weight="900" font-size="46" fill="#0A1C54" text-anchor="middle">{esc(text)}</text>')
+    if ch: s_ += f'<image href="{emo_uri(ch)}" x="{w/2-92:.0f}" y="-32" width="64" height="64"/>'
+    return s_ + "</g>"
+def slam(t, t0, text, sub=None, dur=0.95, col="#F07918"):
+    if not (t0 <= t < t0 + dur + 0.2): return ""
+    u = t - t0; sc = lerp(2.6, 1.0, back_out(u / 0.22, 1.8)); op = 1 - clamp((u - dur) / 0.2)
+    s_ = (f'<g transform="translate(540,740) rotate(-4) scale({sc:.3f})" opacity="{op:.2f}">'
+          f'<text x="8" y="12" font-family="{FONT}" font-weight="900" font-size="150" fill="#0A1C54" text-anchor="middle">{esc(text)}</text>'
+          f'<text x="0" y="0" font-family="{FONT}" font-weight="900" font-size="150" fill="{col}" stroke="#FFFFFF" stroke-width="10" paint-order="stroke" text-anchor="middle">{esc(text)}</text>')
+    if sub: s_ += f'<text x="0" y="90" font-family="{FONT}" font-weight="900" font-size="58" fill="#FFFFFF" stroke="#0A1C54" stroke-width="10" paint-order="stroke" text-anchor="middle">{esc(sub)}</text>'
+    return s_ + "</g>"
+SLAMS = []  # (t0, texto, sub, cor)
+def hooks(t, sc, head):
+    """emojis, balões e chamadas gigantes por cima de tudo (ganchos visuais)"""
+    hx, hy = head
+    o = ""
+    E = [(0.35, 2.0, "😱", 860, 560), (wt(7), wt(9), "👀", 880, 620), (wt(52), wt(53) + 0.4, "😐", 860, 640),
+         (wt(55), wt(57) - 0.2, "😴", 900, 760), (wt(71), wt(74) + 0.5, "😮", 880, 600), (wt(88), wt(94) - 0.3, "🏥", 880, 520),
+         (wt(109), wt(111) + 0.4, "😬", 860, 760), (wt(118), SC_LY2 - 0.05, "😱", 300, 520), (wt(139), SC_EST, "💪", 880, 650),
+         (wt(160), SC_ST2 - 0.05, "🎉", 900, 330), (wt(171), wt(174) + 0.3, "😂", 860, 420), (wt(178), SC_CTA - 0.05, "🚀", 900, 860),
+         (wt(183), wt(186) - 0.2, "🤦‍♀️", 230, 700), (wt(191), TEND, "❤️", 870, 640)]
+    for t0, t1, ch, x, y in E:
+        o += emoji(t, t0, t1, ch, x, y)
+    B = [("ly1", wt(39), wt(42), "BORA!", "🔥"), ("ly1", wt(56), wt(57) - 0.1, "ACORDA, COXA!", "⏰"),
+         ("ly1", wt(73), wt(76), "OLHA SÓ!", "🤩"), ("st1", wt(103) + 0.1, wt(106), "DESCENDO...", None),
+         ("ly2", wt(130) + 0.3, wt(133), "MOLEZA!", "😎"), ("est", wt(141) + 0.1, wt(143), "LÁ VEM CIÊNCIA", "🤓"),
+         ("st2", wt(163) + 0.1, wt(166), "MANDA LÁ!", "📲"), ("cta", wt(180) + 0.1, wt(182), "ÔXE!", None)]
+    for scn, t0, t1, text, ch in B:
+        if sc == scn:
+            bx = clamp(hx + 230, 260, 820); by = hy - 250 if sc in ("ly1", "ly2") else hy - 190
+            o += bubble(t, t0, t1, text, bx, by, hx + 20, hy - 60, ch)
+    for t0, text, sub, col in SLAMS:
+        o += slam(t, t0, text, sub, col=col)
+    if wt(123) <= t < wt(128):  # "Mas o melhor chega..." suspense
+        u = t - wt(123); sc_ = 1 + 0.04 * math.sin(u * 30) * clamp(u)
+        o += (f'<rect width="{WID}" height="{HEI}" fill="#0A1C54" opacity="{0.35*clamp(u/0.2):.2f}"/>'
+              f'<g transform="translate(540,760) scale({back_out(u/0.25,1.6)*sc_:.3f})"><text x="0" y="0" font-family="{FONT}" font-weight="900" font-size="96" fill="#FFC83B" '
+              f'stroke="#0A1C54" stroke-width="12" paint-order="stroke" text-anchor="middle">O MELHOR...</text></g>')
+        o += emoji(t, wt(124), wt(128), "🥁", 540, 560, 160)
+    return o
+
+def progress(t):
+    return (f'<rect x="0" y="0" width="{WID}" height="12" fill="#0A1C54" opacity="0.35"/>'
+            f'<rect x="0" y="0" width="{WID*t/TEND:.1f}" height="12" fill="#FFC83B"/>')
+
 def frame_svg(t, fi):
     mouth = float(MCURVE[fi]) if fi < len(MCURVE) else 0
     blink = blink_at(t)
@@ -668,7 +756,7 @@ def frame_svg(t, fi):
             # semana 1
             over += callout(t, wt(50), wt(53) - 0.15, "NEM SE MEXE", "#E8263A", TW[0] + 20, TW[1] - 260, TW[0], TW[1] - 10)
             s_, o_ = pop(t, wt(50) + 0.2, wt(53) - 0.2); over += xmark(TW[0] - 190, TW[1] - 260, s_, o_)
-            over += callout(t, wt(54), wt(57) - 0.2, "QUADRÍCEPS", "#E8263A", th[0] - 40, th[1] - 300, th[0], th[1] - 40)
+            over += callout(t, wt(54), wt(56) - 0.05, "QUADRÍCEPS", "#E8263A", th[0] - 40, th[1] - 300, th[0], th[1] - 40)
             over += zzz(t, wt(55), wt(57) - 0.2, th[0] + 80, th[1] - 80)
             # semana 2
             fp = pop(t, wt(59), wt(67))[1]
@@ -734,6 +822,11 @@ def frame_svg(t, fi):
         over += (f'<g transform="translate(540,196) scale({s_:.3f})" opacity="{o_:.2f}"><rect x="-470" y="-56" width="940" height="112" rx="22" fill="#FFC83B" stroke="#0A1C54" stroke-width="6"/>'
                  f'<text x="0" y="22" font-family="{FONT}" font-weight="900" font-size="58" fill="#0A1C54" text-anchor="middle">SIGA A TIA NASTÁCIA</text></g>')
         over += follow_card(t) + phone_trash(t) + confetti(t, wt(191), 540, 700)
+    if sc in ("ly1", "ly2"): head = C2(*ly_xy(204, 187))
+    elif sc in ("st1", "st2"): head = C2(ST_HX + 4, ST_HY - 318 * ST_S)
+    elif sc == "est": head = (600, 1300 - 663 * 1.22)
+    else: head = (540, 1325 - 663 * 1.14)
+    over += hooks(t, sc, head)
     if sc in ("ly1", "st1", "ly2") or sc == "est":
         d, fl = day_at(t); over = calendar(d, fl) + over
     s = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WID}" height="{HEI}" viewBox="0 0 {WID} {HEI}">'
@@ -743,7 +836,7 @@ def frame_svg(t, fi):
     # flash branco curto nos cortes de cena
     for tc in (SC_ST1, SC_LY2, SC_EST, SC_ST2, SC_CTA):
         if 0 <= t - tc < 0.12: s += f'<rect width="{WID}" height="{HEI}" fill="#FFFFFF" opacity="{0.35*(1-(t-tc)/0.12):.2f}"/>'
-    return s + "</svg>"
+    return s + progress(t) + "</svg>"
 
 # ======================= SOM (síntese) =======================
 def env_exp(n, tau): return np.exp(-np.arange(n) / (tau * SR))
@@ -832,6 +925,36 @@ def synth(name):
     if name == "confetti":
         d = 1.0; x = noise(n(d), 31); g = (noise(n(d), 32) > 2.2).astype(float)
         return lp(x * g, 0.6) * env_exp(n(d), 0.35) * 1.5 + np.pad(synth("pop"), (0, n(d) - n(0.09)))
+    if name == "riser":
+        d = 0.55; t_ = np.arange(n(d)) / SR; x = noise(n(d), 70)
+        return lp(x, 0.02 + 0.3 * (t_ / d) ** 2) * (t_ / d) ** 2 * 1.5 + tone(200 + 900 * (t_ / d) ** 2, d) * (t_ / d) ** 3 * 0.15
+    if name == "impact":
+        d = 0.8; f = np.linspace(90, 35, n(d))
+        return tone(f, d) * env_exp(n(d), 0.18) * 1.2 + lp(noise(n(d), 71), 0.25) * env_exp(n(d), 0.06) * 0.8
+    if name == "drumroll":
+        d = 1.15; out = np.zeros(n(d + 0.3)); k = 0; tt = 0.0
+        while tt < d:
+            hit = lp(noise(n(0.05), 80 + k), 0.4) * env_exp(n(0.05), 0.012) * (0.3 + 0.7 * tt / d)
+            i = n(tt); out[i:i + len(hit)] += hit; tt += 0.042; k += 1
+        cr = lp(noise(n(0.3), 99), 0.7) * env_exp(n(0.3), 0.12); i = n(d); out[i:i + len(cr)] += cr * 1.2
+        return out
+    if name == "boop":
+        d = 0.16; f = np.linspace(500, 1100, n(d)); return tone(f, d) * env_exp(n(d), 0.05) * 0.8
+    if name == "swish_up":
+        d = 0.25; x = noise(n(d), 77); u = np.linspace(0, 1, n(d))
+        return lp(x, 0.05 + 0.4 * u) * np.sin(np.pi * u) * 1.2 + tone(600 + 900 * u, d) * np.sin(np.pi * u) * 0.12
+    if name == "kaching":
+        out = np.zeros(n(0.9)); s1 = synth("click"); out[:len(s1)] += s1
+        s2 = (tone(2093, 0.8) + tone(3136, 0.8) * 0.6) * env_exp(n(0.8), 0.25) * 0.4; out[n(0.08):n(0.08) + len(s2)] += s2
+        return out
+    if name == "alarm":
+        d = 0.6; t_ = np.arange(n(d)) / SR
+        return tone(2200, d) * (np.sin(2 * np.pi * 16 * t_) > 0) * 0.3 * np.minimum(1, (d - t_) * 10)
+    if name == "phone":
+        out = np.zeros(n(0.5))
+        for k in range(2):
+            s1 = tone(1400, 0.08) * env_exp(n(0.08), 0.03) * 0.5; i = n(0.14 * k); out[i:i + len(s1)] += s1
+        return out
     if name == "fanfare":
         out = np.zeros(n(1.2))
         for k, f in enumerate((523, 659, 784, 1046)):
