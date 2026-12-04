@@ -449,231 +449,232 @@ CROSS = dict(ombro_e=22, cotovelo_e=-112, ombro_d=22, cotovelo_d=-104)
 FLEX = dict(ombro_e=92, cotovelo_e=100, ombro_d=92, cotovelo_d=100)
 
 # ---------------------------------------------------------------- cenas
-def S_hook(T, lt):
-    h = 900; cx = 320; hy = hip_y(h)
-    pose = track(T, [(0, .01, dict(REL_F, ombro_d=112, cotovelo_d=14)), (2.1, .45, dict(ombro_d=40, cotovelo_d=40)), (3.0, .4, dict(ombro_d=58, cotovelo_d=26))], REL_F)
-    s = tia('frente', pose, T, cx, h, ph=0)
-    s += table(60, 720, hy+30, FLOOR) + g(bowl('arroz'), 560, hy+8, 1.05+.04*(T > 3.02)*math.exp(-(T-3.02)*6))
-    s += g(graph(430, 420, T, [dict(t0=0, d=1.3, peak=.95, tp=.32, k=3, col='#E8263A', lab='PICO', fast=1)]), 620, 400)
-    # alerta piscando
-    if T > .9: s += g('<path d="M0,-44 L44,36 L-44,36 Z" fill="#FFC83B" stroke="#0A1C54" stroke-width="6" stroke-linejoin="round"/>' + text(0, 8, '!', 52, '#0A1C54'), 980, 380, eo_back((T-.9)/.3)*(1+.08*sw(T, 4)), 1)
-    s += label('DIABETES', '#E8263A', 330, 330, T, 1.28) + popg(blood_drop(), 180, 330, T, 1.35)
-    s += label('1º ARROZ', '#F07918', 560, 850, T, 2.38, to=(560, hy-20))
+# ---------------------------------------------------------------- cenas (estrutura, elementos e movimentos do vídeo original)
+BG_DARK = ('<defs><linearGradient id="bgd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10224F"/><stop offset="1" stop-color="#050C26"/></linearGradient></defs>'
+           f'<rect width="{W}" height="{H}" fill="url(#bgd)"/>'
+           + ''.join(f'<path d="M{80+k*170},0 L{40+k*170},860" stroke="#1A2E63" stroke-width="3" opacity=".5"/>' for k in range(7)))
+COUNTER = 880
+def counter():
+    s = (f'<rect x="0" y="{COUNTER-14}" width="{W}" height="40" fill="#2A54B0"/><rect x="0" y="{COUNTER-14}" width="{W}" height="8" fill="#4A7FE0"/>'
+         f'<rect x="0" y="{COUNTER+26}" width="{W}" height="110" fill="#163677"/>')
+    for k in range(6):
+        s += f'<line x1="{k*200+60}" y1="{COUNTER+26}" x2="{k*200+60}" y2="{COUNTER+136}" stroke="#0F2A62" stroke-width="5"/>'
+    return s + f'<rect x="0" y="{COUNTER+130}" width="{W}" height="8" fill="#0A1C54"/>'
+YB, YI = 1065, 1185
+def bands(T, flow, mesh=0., resist=0., mesh_col='#2FBF63'):
+    s = (f'<rect x="0" y="1010" width="{W}" height="340" fill="#070F2C"/><rect x="0" y="1020" width="{W}" height="92" fill="#7E1626"/><rect x="0" y="1026" width="{W}" height="10" fill="#B3202E"/>'
+         f'<rect x="0" y="1098" width="{W}" height="8" fill="#B3202E"/>' + text(16, 1046, 'SANGUE', 22, '#FFD7DC', 'start')
+         + f'<rect x="0" y="1120" width="{W}" height="128" fill="#F08AA0"/>' + text(16, 1140, 'INTESTINO', 22, '#8E2A44', 'start'))
+    for k in range(28):
+        s += f'<path d="M{k*40},1120 q20,22 40,0" fill="#F7A9BB" stroke="#D86C88" stroke-width="3"/>'
+    if mesh > 0:
+        m = ''
+        for k in range(-2, 30):
+            x0 = k*40
+            m += f'<path d="M{x0},1124 L{x0+60},1244 M{x0+60},1124 L{x0},1244" stroke="{mesh_col}" stroke-width="4"/>'
+        s += f'<g opacity="{mesh:.2f}">{m}</g>'
+    for i in range(60):
+        sp = .045+.03*rnd(i, 1)
+        u = (T*sp + rnd(i, 2)) % 1
+        x = -40 + u*1160
+        part = clamp((flow - rnd(i, 3))*6)
+        a = .15+.55*rnd(i, 4)
+        r = clamp((u-a)/.07)*part
+        if part <= 0 and rnd(i, 5) > .4: continue
+        y = lerp(YI+(rnd(i, 6)-.5)*80, YB+(rnd(i, 7)-.5)*44, eio_cubic(r))
+        s += f'<rect x="{x-8:.1f}" y="{y-8:.1f}" width="16" height="16" rx="3" fill="#FFFFFF" transform="rotate({(T*40+i*25)%360:.0f} {x:.1f} {y:.1f})"/>'
+    if resist > 0:
+        for i in range(26):
+            u = (T*.03 + rnd(i, 8)) % 1
+            x = -30+u*1140; y = YI+(rnd(i, 9)-.5)*90
+            s += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="#8FD8FF" opacity="{resist*.95:.2f}"/>'
     return s
-def S_split(T, lt):
+def graph2(w, h, T, curves, bcol, title='AÇÚCAR NO SANGUE'):
+    s = graph(w, h, T, curves, title)
+    return s.replace('stroke="#6E9BFF" stroke-width="5"', f'stroke="{bcol}" stroke-width="6"', 1)
+def arrow(col, up=True, sc=1.):
+    a = '<path d="M0,-70 L46,-10 L18,-10 L18,60 L-18,60 L-18,-10 L-46,-10 Z" fill="%s" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>' % col
+    return g(a, 0, 0, sc, 1, r=0 if up else 180)
+def subtitle(T, txt, col, t0, t1=None):
+    o = clamp((T-t0)/.2)*(1 if t1 is None else clamp((t1-T)/.2))
+    return g(text(0, 0, txt, 38, col), 540, 1505, 1, o) if o > 0 else ''
+def rug():
+    return ('<ellipse cx="540" cy="1336" rx="250" ry="44" fill="#8E1420"/><ellipse cx="540" cy="1332" rx="236" ry="36" fill="#C8202E"/>'
+            '<ellipse cx="540" cy="1332" rx="206" ry="26" fill="none" stroke="#F0A3A9" stroke-width="4" stroke-dasharray="14 9"/>')
+def window_moon():
+    s = ('<rect x="-100" y="-100" width="200" height="200" rx="8" fill="#0A1C54" stroke="#DDE8FF" stroke-width="10"/>'
+         '<line x1="0" y1="-100" x2="0" y2="100" stroke="#DDE8FF" stroke-width="8"/><line x1="-100" y1="0" x2="100" y2="0" stroke="#DDE8FF" stroke-width="8"/>'
+         '<circle cx="52" cy="-50" r="24" fill="#FFE9A8"/><circle cx="62" cy="-58" r="22" fill="#0A1C54"/>')
+    for x, y in [(-60, -60), (-30, -30), (40, 40), (-50, 50), (70, 70), (-70, 20)]:
+        s += f'<circle cx="{x}" cy="{y}" r="3.5" fill="#FFFFFF"/>'
+    return s
+def card_vs(T, l, lc, li, r, rc, ri, lit, y=170):
     s = ''
-    k = eo_cubic(lt/.35)
-    s += f'<line x1="540" y1="{260}" x2="540" y2="{lerp(260,1330,k):.0f}" stroke="#FFFFFF" stroke-width="6" opacity=".8"/>'
-    for side, cx, kind, col, title, t0, ph in [(0, 270, 'arroz', '#E8263A', 'ARROZ 1º', 4.02, 0), (1, 810, 'salada', '#22AA64', 'SALADA 1º', 5.1, 2)]:
-        h = 640; hy = hip_y(h)
-        off = 0 if side == 0 else lerp(600, 0, eo_cubic((T-4.02)/.45))
-        pose = REL_F if side == 0 else track(T, [(4.6, .45, dict(ombro_e=50, cotovelo_e=30))], REL_F)
-        part = tia('frente', pose, T, cx, h, ph=ph, talk=(side == 1)) + table(cx-230, cx+230, hy+22, FLOOR) + g(bowl(kind), cx, hy+6, .8)
-        part += g(graph(440, 330, T, [dict(t0=t0 if side else 0, d=1.3 if side else .01, peak=.95 if side == 0 else .45, tp=.32 if side == 0 else .5, k=3 if side == 0 else 1.6, col=col)], title), cx-220, 300)
-        s += g(part, off, 0)
-    s += label('ARROZ 1º', '#E8263A', 270, 700, T, 4.1) + label('SALADA 1º', '#22AA64', 810, 700, T, 5.82)
+    for k, (tx, col, ic, x) in enumerate([(l, lc, li, 290), (r, rc, ri, 790)]):
+        on = 1. if k == 0 else smooth((T-lit)/.25)
+        bump = 1 + (.08*math.sin(clamp((T-lit)/.35)*math.pi) if k == 1 else 0)
+        c = (f'<rect x="-215" y="-30" width="430" height="380" rx="22" fill="#F3E9D2"/>'
+             f'<rect x="-200" y="-18" width="400" height="90" rx="14" fill="{col}"/>'
+             + text(0, 27, tx, 36 if tw(tx, 36) < 380 else 30, '#FFFFFF')
+             + '<rect x="-192" y="84" width="384" height="250" rx="16" fill="#0A1C54" stroke="#C9B48A" stroke-width="5"/>'
+             + g(ic, 0, 210, .85)
+             + f'<rect x="-215" y="-30" width="430" height="380" rx="22" fill="#050C26" opacity="{.6*(1-on):.2f}"/>')
+        sc, o = pop(T, -.4 + k*.12, d=.42)
+        s += g(c, x, y, sc*bump, o)
+    s += g('<circle r="46" fill="#FFC83B" stroke="#0A1C54" stroke-width="6"/>' + text(0, 0, 'VS', 36, '#0A1C54'), 540, y+200, 1+.06*sw(T, 1.6), 1)
     return s
-def S_vs(l, lc, li, r, rc, ri, t0):
+def qbubble():
+    return '<circle r="44" fill="#F3E9D2" stroke="#C9B48A" stroke-width="5"/>' + text(0, 2, '?', 58, '#C8202E')
+UP_E = dict(ombro_e=150, cotovelo_e=16, ombro_d=24, cotovelo_d=8)
+UP_D = dict(ombro_d=150, cotovelo_d=16, ombro_e=24, cotovelo_e=8)
+OPEN = dict(ombro_e=82, cotovelo_e=6, ombro_d=82, cotovelo_d=6)
+EAT = dict(ombro_d=-28, cotovelo_d=-120, ombro_e=12, cotovelo_e=6)
+CHIN = dict(ombro_d=-24, cotovelo_d=-120, ombro_e=12, cotovelo_e=6)
+DOWN = dict(ombro_e=14, cotovelo_e=6, ombro_d=14, cotovelo_d=6)
+def presenter_tia(T, moves, wave=True):
+    pose = track(T, moves, DOWN)
+    if wave:   # mão levantada acompanha a fala, como o apresentador do original
+        for k in ('e', 'd'):
+            if pose.get('ombro_'+k, 0) > 110: pose['cotovelo_'+k] = pose['cotovelo_'+k] + 9*sw(T, 1.4)*(1 if mouth_open(T) else .4)
+    return rug() + tia('frente', pose, T, 540, 720, ph=.3)
+def A_vs(l, lc, li, r, rc, ri, t0, lit, t_r, t_q):
     def f(T, lt):
-        s = vs_cards(T, t0, l, lc, li, r, rc, ri, y=270)
-        pose = track(T, [(t0+.05, .5, SHRUG)], REL_F)
-        s += tia('frente', pose, T, 540, 660, ph=1)
-        for k, (dx, dy, c) in enumerate([(-170, -40, '#F07918'), (170, -70, '#22AA64'), (0, -120, '#9B59D0')]):
-            s += popg(qmark(40, c), 540+dx, 760+dy+6*sw(T, 1.5, k), T, t0+.36+k*.12)
+        s = card_vs(T-t0, l, lc, li, r, rc, ri, lit-t0)
+        s += presenter_tia(T, [(t0, .01, UP_E), (t_r, .5, UP_D), (t_q, .45, OPEN)])
+        if T > t_q: s += popg(qbubble(), 790, 690+6*sw(T, 1.3), T, t_q+.05)
         return s
     return f
-def S_starch(T, lt):
-    h = 860; cx = 230; hy = hip_y(h)
-    pose = track(T, [(8.5, .45, dict(ombro_f=34, cotovelo_f=118)), (9.55, .4, STAND_L), (10.2, .45, dict(ombro_f=112, cotovelo_f=12))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.3) + table(330, 640, hy+28, FLOOR) + g(bowl('arroz'), 500, hy+6, .95)
-    lx, ly, lr = 720, 600, 270
-    k = eo_back((T-8.6)/.45)
-    if T > 8.6:
-        s += f'<path d="M470,{hy-50} L{lx-lr*.7:.0f},{ly+lr*.7:.0f} M560,{hy-50} L{lx+lr*.3:.0f},{ly+lr*.95:.0f}" stroke="#FFFFFF" stroke-width="5" opacity="{clamp((T-8.6)/.3)*.6:.2f}" stroke-dasharray="14 10"/>'
-        brk = eio_cubic((T-10.85)/1.2)
-        inner = f'<circle r="{lr}" fill="#0A1C54"/>' + g(chain(T, 7, 30, brk, 0, 56), 0, 10, 1)
-        s += g(inner + f'<circle r="{lr}" fill="none" stroke="#FFFFFF" stroke-width="10"/>', lx, ly, k, clamp((T-8.6)/.15))
-    s += label('AMIDO', '#F07918', lx, ly-lr-10, T, 10.36, 12.1)
-    s += label('GLICOSE', '#FFC83B', lx, ly-lr-10, T, 12.2, tcol='#0A1C54')
-    if T > 10.8:
-        s += g(text(0, 0, 'RÁPIDO!', 34, '#FFC83B'), lx, ly+lr-50, eo_back((T-10.8)/.3), clamp((T-10.8)/.2)*clamp((12.2-T)/.2))
+def tia_counter(T, moves, x=300):
+    h = 860
+    floor = COUNTER + 20 + 345*h/780
+    return tia('frente', track(T, moves, DOWN), T, x, h, floor=floor, ph=.6)
+def on_counter(obj, x, base=90, sc=1.):
+    return g(obj, x, COUNTER-6-base*sc, sc)
+def B_rice(T, lt):
+    s = BG_DARK + tia_counter(T, [(8.5, .45, EAT), (9.7, .45, DOWN), (13.5, .45, dict(ombro_d=70, cotovelo_d=20))])
+    s += g(graph2(470, 400, T, [dict(t0=10.3, d=2.2, peak=.95, tp=.33, k=3, col='#E8263A')], '#E8263A'), 570, 330)
+    if T > 14.24: s += g(arrow('#E8263A', True), 765, 470-20*eo_cubic((T-14.24)/.4), eo_back((T-14.24)/.35), 1)
+    s += counter() + on_counter(bowl('arroz'), 470, 90, .9)
+    flow = .08 + .92*smooth((T-10.8)/1.6)
+    s += bands(T, flow)
+    s += subtitle(T, 'ARROZ PRIMEIRO: O AÇÚCAR DISPARA', '#FF5A6A', 8.5)
     return s
-def S_blood(T, lt):
-    s = g(graph(640, 600, T, [dict(t0=13.2, d=1.5, peak=.98, tp=.36, k=3, col='#E8263A', lab='AÇÚCAR ↑')]), 60, 330)
-    pose = track(T, [(13.15, .45, dict(REL_F, ombro_e=118, cotovelo_e=12)), (14.55, .4, dict(ombro_d=150, cotovelo_d=20, ombro_e=150, cotovelo_e=20))], REL_F)
-    s += tia('frente', pose, T, 860, 800, ph=.8)
-    if T > 14.58:
-        k = eo_back((T-14.58)/.35)
-        s += g('<path d="M0,-120 L70,-30 L28,-30 L28,90 L-28,90 L-28,-30 L-70,-30 Z" fill="#E8263A" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round"/>', 380, 1080-60*clamp((T-14.58)/.5), k, 1)
+def B_salad(T, lt):
+    s = BG_DARK + tia_counter(T, [(15.7, .45, EAT), (16.8, .45, DOWN), (20.3, .45, dict(ombro_d=55, cotovelo_d=30, ombro_e=55, cotovelo_e=30)), (22.7, .45, DOWN), (24.9, .45, dict(ombro_d=70, cotovelo_d=20))])
+    ghost = dict(t0=0, d=.01, peak=.95, tp=.33, k=3, col='#5A6787')
+    s += g(graph2(470, 400, T, [ghost, dict(t0=17.6, d=2.4, peak=.5, tp=.5, k=1.6, col='#22AA64')], '#22AA64'), 570, 330)
+    if T > 23.04: s += g(arrow('#22AA64', False), 800, 520+20*eo_cubic((T-23.04)/.4), eo_back((T-23.04)/.35), 1)
+    s += counter() + on_counter(bowl('salada'), 470, 90, .9)
+    mesh = smooth((T-17.3)/.6)
+    s += bands(T, lerp(.5, .22, mesh), mesh)
+    s += subtitle(T, 'SALADA PRIMEIRO: A FIBRA FREIA', '#3EE08A', 15.6)
+    if T > 24.92: s += popg(check(40), 470, 700, T, 24.92)
     return s
-def S_fiber(T, lt):
-    h = 800; cx = 190; hy = hip_y(h)
-    pose = track(T, [(15.6, .4, dict(ombro_f=34, cotovelo_f=118)), (16.5, .4, STAND_L), (17.2, .45, dict(ombro_f=96, cotovelo_f=14))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.6) + table(240, 470, hy+26, FLOOR) + g(bowl('salada'), 380, hy+6, .8)
-    slow = smooth((T-17.3)/.8)
-    s += g(intestine(T, 560, 620, slow), 490, 340)
-    s += label('FIBRAS', '#22AA64', 770, 1010, T, 17.3, to=(770, 900))
-    s += label('MAIS DEVAGAR', '#22AA64', 770, 300, T, 18.46)
+def fridge2(frost, door):
+    s = ('<rect x="-110" y="-440" width="220" height="440" rx="16" fill="#DCE6F5" stroke="#8C98B8" stroke-width="6"/>'
+         f'<rect x="-110" y="-440" width="220" height="440" rx="16" fill="#9FD0F5" opacity="{frost:.2f}"/>'
+         '<line x1="-110" y1="-300" x2="110" y2="-300" stroke="#8C98B8" stroke-width="5"/>'
+         '<rect x="72" y="-270" width="12" height="90" rx="6" fill="#8C98B8"/><rect x="72" y="-420" width="12" height="70" rx="6" fill="#8C98B8"/>'
+         '<rect x="-92" y="-430" width="40" height="420" rx="10" fill="#FFFFFF" opacity=".35"/>')
+    if frost > 0:
+        for i in range(7):
+            s += g(snow(12, '#FFFFFF', 4), -80+rnd(i, 40)*160, -410+rnd(i, 41)*380, 1, frost)
+    if door > 0:
+        s += (f'<rect x="-110" y="-440" width="220" height="440" rx="16" fill="#BFE6FF" opacity="{door:.2f}"/>'
+              f'<rect x="-110" y="-300" width="220" height="10" fill="#8EC4EA" opacity="{door:.2f}"/>'
+              f'<path d="M110,-440 L{110+70*door:.1f},-420 L{110+70*door:.1f},-20 L110,0 Z" fill="#DCE6F5" stroke="#8C98B8" stroke-width="5"/>')
     return s
-def S_same(T, lt):
-    s = ''
-    if T < 22.7:
-        o = clamp((22.7-T)/.2)
-        s += g(popg(bowl('misto'), 290, 470, T, 20.3, base=1.1) + popg(bowl('misto'), 790, 470, T, 20.45, base=1.1)
-               + popg(text(0, 0, '=', 130, '#FFFFFF'), 540, 450, T, 20.68), 0, 0, 1, o)
-        s += g(label('KCAL', '#FFC83B', 290, 610, T, 21.5, tcol='#0A1C54') + label('KCAL', '#FFC83B', 790, 610, T, 21.6, tcol='#0A1C54')
-               + label('MESMAS CALORIAS', '#F07918', 540, 300, T, 21.76), 0, 0, 1, o)
-    else:
-        k = eo_back((T-22.7)/.4)
-        s += g(graph(900, 420, T, [dict(t0=22.7, d=.01, peak=.95, tp=.3, k=3, col='#E8263A', lab='ARROZ 1º'),
-                                   dict(t0=23.04, d=1.4, peak=.5, tp=.5, k=1.6, col='#22AA64', lab='SALADA 1º', ly=-40)]), 90, 260, 1, clamp((T-22.7)/.15))
-        if T > 24.92:
-            s += popg(check(46), 960, 500, T, 24.92)
-            s += label('PICO MENOR', '#22AA64', 540, 730, T, 24.92)
-    pose = track(T, [(20.35, .45, PRESENT), (24.85, .45, FLEX)], REL_F)
-    s += tia('frente', pose, T, 540, 640, ph=1.3)
+def B_fridge(T, lt):
+    s = BG_DARK + tia_counter(T, [(33.4, .45, dict(ombro_d=88, cotovelo_d=10)), (34.8, .45, DOWN), (41.4, .45, dict(ombro_d=70, cotovelo_d=20)), (42.8, .45, DOWN), (46.3, .45, dict(ombro_d=88, cotovelo_d=12)), (47.8, .45, DOWN)])
+    door = smooth((T-33.3)/.25)*(1-smooth((T-34.15)/.25))
+    frost = smooth((T-34.42)/.6)
+    s += g(fridge2(frost, door), 920, COUNTER-6)
+    u = eio_cubic((T-33.55)/.55)
+    if u < 1:
+        s += on_counter(bowl('arroz'), lerp(500, 900, u), 90, lerp(.8, .45, u))
+    if T > 34.42: s += popg(snow(34, '#BFE9FF', 8), 920, 360, T, 34.42)
+    if T > 41.52:
+        on = clamp((T-41.7)/.2)*(1 if T < 42.44 else 0)
+        secs = max(0, int(math.ceil((42.44-T)*8)))
+        s += popg(microwave(T, on, f'0:{secs:02d}' if T < 42.44 else 'OK', T >= 42.44), 610, COUNTER-6, T, 41.52, base=.62)
+    s += counter()
+    s += popg(potato(), 790, COUNTER+0-60, T, 46.38, base=.6) if T > 46.38 else ''
+    s += popg(pasta(), 990, COUNTER-60, T, 47.18, base=.55) if T > 47.18 else ''
+    res = smooth((T-35.74)/.8)
+    s += bands(T, lerp(.6, .08, res), 0, res)
+    s += subtitle(T, 'RECÉM-FEITO: VIRA AÇÚCAR', '#FFA24A', 33.3, 35.3)
+    s += subtitle(T, 'FRIO: AMIDO RESISTENTE', '#8FD8FF', 35.32)
     return s
-def S_fresh(T, lt):
-    h = 900; cx = 290; hy = hip_y(h)
-    pose = track(T, [(26.1, .45, dict(ombro_f=72, cotovelo_f=16))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.2) + table(380, 980, hy+28, FLOOR)
-    s += g(steam(T, 3, 160), 690, hy-40, 1.2) + g(bowl('arroz'), 690, hy+6, 1.25)
-    s += label('RECÉM-FEITO', '#F07918', 690, hy-300, T, 26.96)
-    return s
-def S_reheat(T, lt):
-    h = 900; cx = 290; hy = hip_y(h)
-    pose = track(T, [(0, .01, dict(ombro_f=72, cotovelo_f=16)), (30.4, .45, dict(ombro_f=118, cotovelo_f=14))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.2) + table(380, 980, hy+28, FLOOR)
-    s += popg(pote(), 690, hy-48, T, 28.2, base=1.15)
-    s += label('REQUENTADO', '#3FA7F5', 690, hy-250, T, 29.72)
-    if T > 30.5:
-        fl = math.cos(min(1, (T-30.5)/.35)*math.pi*2) if T < 30.85 else 1
-        s += popg(calendar('ONTEM', fl), 830, 470, T, 30.5)
-    return s
-def S_fridge(T, lt):
-    if T < 35.32:
-        pose = track(T, [(33.4, .45, dict(REL_F, ombro_d=88, cotovelo_d=14))], REL_F)
-        s = tia('frente', pose, T, 290, 820, ph=.9)
-        door = eio_cubic((T-33.35)/.55)
-        s += g(fridge(T, door), 780, FLOOR)
-        s += label('ESFRIA', '#3FA7F5', 780, 360, T, 33.82)
-        if T > 33.82:
-            s += g(snow(40, '#E6F7FF', 9), 600, 560, eo_back((T-33.82)/.4), 1, r=T*50)
-        return s
-    pose = track(T, [(35.35, .45, dict(REL_F, ombro_e=120, cotovelo_e=14))], REL_F)
-    s = tia('frente', pose, T, 870, 560, ph=.9)
-    lx, ly, lr = 470, 590, 300
-    k = eo_back((T-35.32)/.4)
-    ice = smooth((T-36.96)/.5)
-    inner = f'<circle r="{lr}" fill="#0A1C54"/>' + g(chain(T, 7, 30, 0, ice, 56), 0, 20, 1)
-    s += g(inner + f'<circle r="{lr}" fill="none" stroke="#FFFFFF" stroke-width="10"/>', lx, ly, k, 1)
-    s += label('AMIDO', '#F07918', lx, ly-lr-6, T, 35.74, 36.95)
-    s += label('AMIDO RESISTENTE', '#3FA7F5', lx, ly+lr+70, T, 37.26)
-    return s
-def S_like(T, lt):
-    s = popg(chain(T, 4, 30, 0, 1, 56), 260, 470, T, 38.34) + popg(text(0, 0, '≈', 140, '#FFFFFF'), 540, 460, T, 39.36)
-    s += popg(fiber_icon(), 820, 470, T, 40.24, base=1.2) + label('FIBRAS', '#22AA64', 820, 640, T, 40.24)
-    s += label('AMIDO RESISTENTE', '#3FA7F5', 260, 640, T, 38.6, size=32)
-    if T > 40.5: s += popg(check(40), 960, 360, T, 40.5)
-    pose = track(T, [(38.4, .45, PRESENT), (40.2, .4, dict(ombro_d=120, cotovelo_d=16))], REL_F)
-    s += tia('frente', pose, T, 540, 640, ph=.4)
-    return s
-def S_micro(T, lt):
-    h = 860; cx = 230; hy = hip_y(h)
-    pose = track(T, [(41.2, .45, dict(ombro_f=90, cotovelo_f=10)), (42.6, .4, dict(ombro_f=60, cotovelo_f=60)), (43.4, .45, dict(ombro_f=125, cotovelo_f=10))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.2) + table(330, 1010, hy+28, FLOOR)
-    on = clamp((T-41.3)/.2)*(1 if T < 42.44 else 0)
-    secs = max(0, int(math.ceil((42.44-T)*8)))
-    s += g(microwave(T, on, f'0:{secs:02d}' if T < 42.44 else 'OK', T >= 42.44), 690, hy+28)
-    if T > 42.44: s += g(steam(T, 3, 120), 640, hy-240, 1)
-    if T > 42.9:
-        part = g(chain(T, 7, 26, 0, 0, 50), 0, 0)
-        part += g(chain(T, 4, 26, 0, 1, 50), -75, 0) if T > 43.42 else ''
-        s += popg(part, 690, 560, T, 42.9)
-    s += label('BENEFÍCIO', '#22AA64', 690, 420, T, 43.42)
-    if T > 43.98: s += popg(check(44), 940, 420, T, 43.98)
-    return s
-def S_same2(T, lt):
-    pose = track(T, [(46.25, .45, dict(REL_F, ombro_e=62, cotovelo_e=24)), (47.05, .45, dict(ombro_d=62, cotovelo_d=24))], REL_F)
-    s = tia('frente', pose, T, 540, 800, ph=.7)
-    s += popg(potato(), 220, 520, T, 46.38, base=1.25) + popg(snow(26, '#E6F7FF', 6), 320, 430, T, 46.6)
-    s += popg(pasta(), 860, 540, T, 47.18, base=1.1) + popg(snow(26, '#E6F7FF', 6), 980, 430, T, 47.4)
-    s += label('BATATA', '#F07918', 220, 680, T, 46.5) + label('MACARRÃO', '#F07918', 860, 680, T, 47.3)
-    return s
-def S_juice(T, lt):
-    h = 900; cx = 270; hy = hip_y(h)
-    pose = track(T, [(48.6, .45, dict(ombro_f=70, cotovelo_f=16)), (51.6, .45, dict(ombro_f=96, cotovelo_f=10))], STAND_L)
-    s = tia('lado', pose, T, cx, h, ph=.2) + table(360, 1040, hy+28, FLOOR)
-    fill = eio_cubic((T-48.5)/.9)
-    s += g(glass(fill), 610, hy+26)
-    s += label('SUCO', '#F07918', 610, hy-330, T, 49.44)
-    if T > 50.88:
-        u = eo_cubic((T-50.9)/.85)
-        x = lerp(1180, 860, u); rot = -(1180-x)/90*57.3
-        s += g(orange(90, rot), x, hy-62+(-30*abs(math.sin(u*math.pi*2))*(1-u)))
-        s += label('INTEIRA', '#22AA64', 860, hy-250, T, 52.2)
-    return s
-def S_squeeze(T, lt):
-    pose = track(T, [(54.4, .45, dict(REL_F, ombro_d=70, cotovelo_d=20)), (58.9, .45, dict(ombro_d=95, cotovelo_d=12)), (60.2, .4, CROSS)], REL_F)
-    s = tia('frente', pose, T, 250, 820, ph=.5)
-    gx, gy = 740, 1240
+def jar(fill):
+    hh = 230
+    return (f'<path d="M-70,{-hh} L-56,0 L56,0 L70,{-hh} Z" fill="#2B2F3A" stroke="#8C98B8" stroke-width="5"/>'
+            f'<path d="M-60,{-hh*fill*.9:.1f} L-56,0 L56,0 L{-60+120:.0f},{-hh*fill*.9:.1f} Z" fill="#FF9F1C" opacity="{.9 if fill>0 else 0}"/>'
+            f'<rect x="-80" y="0" width="160" height="40" rx="10" fill="#3A3F4D" stroke="#8C98B8" stroke-width="5"/>'
+            f'<circle cx="0" cy="20" r="9" fill="#E8263A"/>')
+def B_juice(T, lt):
+    s = BG_DARK + tia_counter(T, [(54.6, .5, CHIN), (58.7, .45, DOWN), (60.2, .45, dict(ombro_d=60, cotovelo_d=30))])
     drops = [56.2, 56.6, 57.0, 57.52]
-    n = sum(1 for d in drops if T > d+.45)
+    jx = 900
+    n = sum(1 for d in drops if T > d+.5)
+    if T > 55.26:
+        o_j = 1-smooth((T-58.8)/.3)
+        s += g(jar(n/4), jx, COUNTER-46, eo_back((T-55.26)/.35), o_j)
+        if T > 58.8:
+            s += g(glass(.9), jx, COUNTER-6, .95, smooth((T-58.8)/.3))
     for i, d0 in enumerate(drops):
-        if T < d0: continue
-        u = (T-d0)/.45
-        if u < 1:
-            y = lerp(220, gy-280, u*u)
-            s += g(orange(62, u*200), gx+(i-1.5)*18, y)
-    s += g(glass(n/4*.92), gx, gy, 1.3)
-    if n > 0:
-        s += g(text(0, 0, str(n), 120, '#FFC83B', extra='stroke="#0A1C54" stroke-width="8" paint-order="stroke"'), 950, 700, 1+.25*math.exp(-(T-drops[n-1]-.45)*8), 1)
-    s += label('3 OU 4 LARANJAS', '#F07918', 690, 330, T, 57.88)
-    if T > 58.96:
+        x0 = 520+i*70
+        if T < d0:
+            s += on_counter(orange(36), x0, 36, 1)
+        else:
+            u = (T-d0)/.5
+            if u < 1:
+                x = lerp(x0, jx, u); y = lerp(COUNTER-42, COUNTER-300, u) - 220*math.sin(u*math.pi)*1 + 260*u*u
+                s += g(orange(36, u*360), x, y, 1-.3*u)
+    if T > 58.8:
+        s += popg(text(0, 0, f'{n}', 90, '#FFC83B', extra='stroke="#0A1C54" stroke-width="7" paint-order="stroke"'), 1010, 560, T, 58.8, 60.1)
+    if n > 0 and T < 58.8:
+        s += g(text(0, 0, str(n), 110, '#FFC83B', extra='stroke="#0A1C54" stroke-width="8" paint-order="stroke"'), 720, 520, 1+.25*math.exp(-(T-drops[n-1]-.5)*8), 1)
+    if T > 59.0:
         for k in range(6):
-            u = clamp((T-58.96-k*.12)/.9)
-            x = lerp(gx, 1010, eio_cubic(u)); y = lerp(gy-360, 1150, u) - 260*math.sin(u*math.pi)
+            u = clamp((T-59.0-k*.12)/.9)
             if 0 < u < 1:
-                s += g('<path d="M-40,0 q20,-20 40,0 t40,0" fill="none" stroke="#2FBF63" stroke-width="9" stroke-linecap="round"/>', x, y, 1, 1, r=u*300)
-        s += popg(g(trash(60), 0, 0) , 1000, 1180, T, 58.96)
-    s += label('SEM FIBRAS', '#E8263A', 740, 520, T, 60.3)
-    if T > 60.3: s += popg(xmark(40), 930, 520, T, 60.4)
+                s += g('<path d="M-40,0 q20,-20 40,0 t40,0" fill="none" stroke="#2FBF63" stroke-width="9" stroke-linecap="round"/>', lerp(jx, 1000+k*10, u), lerp(COUNTER-260, 330, u), 1, 1-u*.6, r=u*300)
+    if T > 60.3: s += popg(xmark(40), 1000, 380, T, 60.3) + label('SEM FIBRAS', '#E8263A', 790, 380, T, 60.3)
+    s += counter()
+    flow = .1 + .9*smooth((T-58.9)/.8)
+    s += bands(T, flow)
+    s += subtitle(T, 'SUCO: AÇÚCAR DE UMA VEZ', '#FFA24A', 54.5)
     return s
-def S_whole(T, lt):
-    pose = track(T, [(61.3, .45, dict(REL_F, ombro_d=90, cotovelo_d=16)), (65.0, .45, FLEX)], REL_F)
-    s = tia('frente', pose, T, 260, 820, ph=1.1)
-    fib = smooth((T-62.0)/.5)
-    s += popg(orange_half(200, T, fib), 740, 600, T, 61.3)
-    s += label('FIBRAS', '#22AA64', 740, 330, T, 62.0)
-    s += label('ABSORÇÃO LENTA', '#22AA64', 740, 880, T, 63.76, 65.0, size=36)
-    if T > 65.0:
-        s += popg(meter(T, eio_cubic((T-65.1)/.9)*.9), 740, 900, T, 65.0)
-        if T > 65.66: s += popg(check(38), 990, 900, T, 65.66)
+def B_whole(T, lt):
+    s = BG_DARK + tia_counter(T, [(61.4, .45, dict(ombro_d=118, cotovelo_d=14)), (63.0, .45, CHIN), (64.8, .45, FLEX)])
+    s += popg(orange_half(150, T, 0), 830, 500, T, 61.58)
+    if T > 65.08: s += popg(meter(T, eio_cubic((T-65.2)/.9)*.9), 760, 760, T, 65.08, base=.9)
+    s += counter() + on_counter(orange(46), 560, 46, 1)
+    if T > 62.32: s += popg(check(42), 450, 820, T, 62.32)
+    s += bands(T, .2, smooth((T-61.6)/.6))
+    s += subtitle(T, 'COMA A FRUTA, NÃO BEBA', '#3EE08A', 61.3)
     return s
-def S_order(T, lt):
-    s = ''
-    c = (f'<rect x="-450" y="0" width="900" height="460" rx="30" fill="#0A1C54" stroke="#FFFFFF" stroke-width="6"/>'
-         + text(0, 52, 'NO DIABETES IMPORTA', 40, '#FFFFFF'))
-    s += popg(c, 540, 250, T, 67.36)
-    rows = [(69.66, 'O QUE VOCÊ COME', '#ECEBEE', 380), (71.62, 'COMO', '#DE7800', 470), (72.68, 'EM QUE ORDEM', '#FFC83B', 560)]
-    for t0, tx, col, y in rows:
-        s += popg(text(0, 0, tx, 52, col), 400, y, T, t0)
-    if T > 72.84:
-        s += popg(g(bowl('salada'), 0, 0, .45) + text(0, -60, '1', 40, '#FFFFFF'), 790, 590, T, 72.84)
-        s += popg(text(0, 0, '→', 50, '#FFFFFF'), 860, 590, T, 72.95)
-        s += popg(g(bowl('arroz'), 0, 0, .45) + text(0, -60, '2', 40, '#FFFFFF'), 930, 590, T, 73.05)
-    pose = track(T, [(66.8, .45, PRESENT), (69.6, .35, dict(ombro_d=110, cotovelo_d=20)), (71.55, .35, dict(ombro_d=60, cotovelo_d=40, ombro_e=110, cotovelo_e=20)), (72.8, .4, FLEX)], REL_F)
-    s += tia('frente', pose, T, 540, 600, ph=.2)
+def A_summary(T, lt):
+    s = g(window_moon(), 880, 780)
+    c = ('<rect x="-420" y="0" width="840" height="400" rx="26" fill="#F3E9D2" stroke="#C9B48A" stroke-width="8"/>'
+         + text(0, 55, 'NO DIABETES IMPORTA', 40, '#0A1C54'))
+    s += popg(c, 540, 150, T, 66.64)
+    s += popg(text(0, 0, 'NÃO SÓ O QUE', 34, '#5C6A90'), 540, 262, T, 69.66)
+    s += popg(text(0, 0, 'COMO VOCÊ COME', 64, '#C8202E'), 540, 350, T, 71.62)
+    s += popg(text(0, 0, 'E EM QUE ORDEM', 52, '#1E8B4C'), 540, 455, T, 72.48)
+    s += presenter_tia(T, [(66.7, .01, DOWN), (67.3, .5, UP_E), (69.6, .45, DOWN), (71.2, .45, OPEN), (72.8, .45, UP_D)])
     return s
-def S_cta(T, lt):
-    s = ''
-    pose = track(T, [(73.9, .5, CROSS), (76.5, .45, dict(REL_F, ombro_d=150, cotovelo_d=12, ombro_e=12, cotovelo_e=6)), (77.9, .5, FLEX)], REL_F)
-    s += tia('frente', pose, T, 540, 900, ph=0)
+def A_cta(T, lt):
+    s = g(window_moon(), 880, 780, 1, 1-smooth((T-73.9)/.3))
+    pose_moves = [(73.82, .01, UP_D), (73.9, .5, CROSS), (76.5, .45, dict(DOWN, ombro_d=150, cotovelo_d=12)), (77.9, .5, FLEX)]
     if T < 76.9:
+        c = ('<rect x="-420" y="0" width="840" height="400" rx="26" fill="#F3E9D2" stroke="#C9B48A" stroke-width="8"/>'
+             + text(0, 55, 'NO DIABETES IMPORTA', 40, '#0A1C54') + text(0, 112, 'NÃO SÓ O QUE', 34, '#5C6A90') + text(0, 200, 'COMO VOCÊ COME', 64, '#C8202E') + text(0, 305, 'E EM QUE ORDEM', 52, '#1E8B4C'))
+        s += g(c, 540, 150 - 700*ei_cubic((T-76.3)/.4))
         slide = eo_cubic((T-73.85)/.4) * (1-ei_cubic((T-76.45)/.4))
-        s += g(phone(T, (T-73.8)*260, clamp((T-74.98)/.35)), lerp(1300, 860, slide), 640, .9)
-        s += label('BESTEIRA', '#E8263A', 860, 1010, T, 74.98, 76.4)
-    # confete
+        s += g(phone(T, (T-73.8)*260, clamp((T-74.98)/.35)), lerp(1300, 880, slide), 860, .75)
+        s += label('BESTEIRA', '#E8263A', 880, 1150, T, 74.98, 76.4)
+    s += presenter_tia(T, pose_moves, wave=False)
     if T > 77.22:
         u = T-77.22
         for i in range(70):
@@ -684,6 +685,7 @@ def S_cta(T, lt):
             col = ['#FFC83B', '#E8263A', '#22AA64', '#FFFFFF', '#F07918', '#3FA7F5'][i % 6]
             s += f'<rect x="{x-9:.1f}" y="{y-5:.1f}" width="18" height="10" fill="{col}" transform="rotate({u*400*(rnd(i,24)-.5)+i*30:.0f} {x:.1f} {y:.1f})" opacity="{clamp(2.6-u):.2f}"/>'
     return s
+
 def cta_ui(T):
     if T < 76.5: return ''
     s = ''
@@ -706,30 +708,17 @@ def cta_ui(T):
     return s
 
 SCENES = [
-    (0.00, 4.02, S_hook, 'Arroz primeiro', True),
-    (4.02, 6.82, S_split, 'Arroz × Salada', True),
-    (6.82, 8.36, S_vs('ARROZ PRIMEIRO', '#E8263A', bowl('arroz'), 'SALADA PRIMEIRO', '#22AA64', bowl('salada'), 6.82), None, True),
-    (8.36, 13.12, S_starch, 'Amido vira glicose', True),
-    (13.12, 15.46, S_blood, 'Açúcar no sangue', True),
-    (15.46, 20.28, S_fiber, 'Fibras', True),
-    (20.28, 25.92, S_same, 'Mesmo prato', True),
-    (25.92, 28.14, S_fresh, 'Arroz recém-feito', True),
-    (28.14, 31.84, S_reheat, 'Arroz requentado', False),
-    (31.84, 33.24, S_vs('RECÉM-FEITO', '#F07918', bowl('arroz'), 'REQUENTADO', '#3FA7F5', pote(), 31.84), None, True),
-    (33.24, 38.34, S_fridge, 'Amido resistente', True),
-    (38.34, 41.10, S_like, 'Amido resistente', True),
-    (41.10, 45.10, S_micro, 'Reaquecer', True),
-    (45.10, 48.24, S_same2, 'Batata e macarrão', True),
-    (48.24, 53.20, S_juice, 'Suco × Laranja', True),
-    (53.20, 54.32, S_vs('SUCO', '#F07918', glass(.85).replace('','') , 'LARANJA INTEIRA', '#22AA64', orange(90), 53.2), None, True),
-    (54.32, 61.20, S_squeeze, 'Suco de laranja', True),
-    (61.20, 66.64, S_whole, 'Fruta inteira', True),
-    (66.64, 73.82, S_order, 'A ordem importa', True),
-    (73.82, 99.0, S_cta, None, True),
+    (0.00, 8.36, A_vs('ARROZ PRIMEIRO', '#D9661A', bowl('arroz'), 'SALADA PRIMEIRO', '#1E8B4C', bowl('salada'), 0.0, 5.82, 4.02, 7.18), None, True),
+    (8.36, 15.46, B_rice, None, True),
+    (15.46, 25.92, B_salad, None, True),
+    (25.92, 33.24, A_vs('ARROZ RECÉM-FEITO', '#D9661A', bowl('arroz'), 'ARROZ REQUENTADO', '#2F7FC0', snow(70, '#FFFFFF', 9), 25.92, 29.72, 28.14, 32.18), None, True),
+    (33.24, 48.24, B_fridge, None, True),
+    (48.24, 54.32, A_vs('SUCO DE LARANJA', '#D9661A', g(glass(.85), 0, 120, .75), 'LARANJA INTEIRA', '#1E8B4C', orange(80), 48.24, 51.76, 50.88, 53.56), None, True),
+    (54.32, 61.20, B_juice, None, True),
+    (61.20, 66.64, B_whole, None, True),
+    (66.64, 73.82, A_summary, None, True),
+    (73.82, 99.0, A_cta, None, True),
 ]
-# o ícone do copo no VS precisa ficar mais baixo (base no 0)
-SCENES[15] = (53.20, 54.32, S_vs('SUCO', '#F07918', g(glass(.85), 0, 120, .8), 'LARANJA INTEIRA', '#22AA64', orange(90), 53.2), None, True)
-
 BG = ('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A69DF"/><stop offset="1" stop-color="#1847A7"/></linearGradient>'
       '<radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#E8263A" stop-opacity="0"/><stop offset="1" stop-color="#E8263A" stop-opacity=".55"/></radialGradient></defs>'
       f'<rect width="{W}" height="{H}" fill="url(#bg)"/><rect y="883" width="{W}" height="{H-883}" fill="#0A1C54" opacity=".13"/>'
@@ -764,11 +753,11 @@ def frame_svg(fi):
     dur = min(b, DUR) - a
     z = 1 + .035*smooth(lt/max(dur, .1))
     if punch: z += .06*(1-eo_cubic(lt/.32))
-    if idx == 0: z += .1*(1-eo_cubic(lt/.5))
+    if idx == 0: z += .12*(1-eo_cubic(lt/.5))
     cam = f'<g transform="translate(540,960) scale({z:.4f}) translate(-540,-960)">{world}</g>'
     extra = ''
     if idx == 0:
-        pulse = clamp(T/.2)*clamp((2.6-T)/.5)*(.6+.4*sw(T, 2.2))
+        pulse = .5*clamp((1.2-T)/.6)
         extra += f'<rect width="{W}" height="{H}" fill="url(#vig)" opacity="{pulse:.2f}"/>'
     ui = title_ui(T, ttl, a) + cta_ui(T) + caption(T)
     return f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{BG}{cam}{extra}{ui}</svg>'
@@ -908,29 +897,19 @@ def sfx(name):
         return norm(lp(out, 5000))
     raise KeyError(name)
 SFX = [
-    (0.00, 'boom', .95), (0.02, 'riser', .25), (0.30, 'alarm', .45), (0.95, 'pop', .5), (1.28, 'pop', .55), (2.38, 'pop2', .5), (3.02, 'swoosh', .45),
-    (4.02, 'whoosh', .6), (5.10, 'swoosh', .35), (5.82, 'pop', .5), (5.95, 'sparkle', .35),
-    (6.82, 'scratch', .7), (7.18, 'boing', .5),
-    (8.36, 'whoosh', .55), (8.70, 'crunch', .45), (10.36, 'pop', .5), (10.85, 'pop2', .45), (11.05, 'pop2', .45), (11.25, 'pop2', .45), (11.45, 'pop2', .45), (12.30, 'ding', .45),
-    (13.12, 'whoosh', .55), (13.25, 'riser', .45), (14.58, 'boom', .8), (14.62, 'alarm', .4),
-    (15.46, 'whoosh', .55), (15.75, 'crunch', .45), (17.30, 'pop', .5), (17.32, 'sparkle', .3), (18.46, 'tapestop', .45), (19.32, 'ding', .4),
-    (20.28, 'whoosh', .55), (20.68, 'pop', .5), (21.50, 'pop2', .45), (21.76, 'pop', .5), (22.70, 'swoosh', .45), (24.92, 'ding', .5), (24.95, 'sparkle', .35),
-    (25.92, 'whoosh', .55), (26.05, 'hiss', .3), (26.96, 'pop', .5),
-    (28.14, 'swoosh', .5), (28.20, 'pop2', .45), (29.72, 'pop', .5), (30.50, 'flip', .55),
-    (31.84, 'scratch', .7), (32.18, 'boing', .5),
-    (33.24, 'whoosh', .5), (33.40, 'flip', .3), (33.82, 'freeze', .45), (35.32, 'whoosh', .55), (35.74, 'pop', .5), (36.96, 'freeze', .5), (37.26, 'pop', .5),
-    (38.34, 'pop', .5), (39.36, 'pop2', .45), (40.24, 'pop', .5), (40.50, 'ding', .45),
-    (41.10, 'whoosh', .5), (41.30, 'hum', .3), (42.44, 'ding', .55), (42.90, 'pop2', .45), (43.42, 'pop', .5), (43.98, 'sparkle', .4),
-    (45.10, 'whoosh', .55), (46.38, 'boing', .45), (46.40, 'pop', .45), (47.18, 'boing', .45), (47.20, 'pop', .45),
-    (48.24, 'whoosh', .5), (48.50, 'pour', .4), (49.44, 'pop', .5), (50.90, 'roll', .45), (51.76, 'plop', .5), (52.20, 'pop', .5),
-    (53.20, 'scratch', .7), (53.56, 'boing', .5),
-    (54.32, 'whoosh', .5), (56.60, 'plop', .5), (57.05, 'plop', .5), (57.45, 'plop', .5), (57.97, 'plop', .5), (57.88, 'pop', .45), (58.96, 'swoosh', .5), (60.30, 'buzzer', .5),
-    (61.20, 'whoosh', .5), (61.30, 'pop', .45), (62.00, 'sparkle', .35), (63.04, 'tapestop', .4), (63.76, 'pop', .5), (65.00, 'riser', .3), (65.66, 'ding', .5),
-    (66.64, 'whoosh', .5), (67.36, 'pop', .5), (69.66, 'pop', .5), (71.62, 'pop', .5), (72.68, 'pop', .5), (72.84, 'ding', .5), (72.90, 'sparkle', .35),
+    (0.00, 'boom', .95), (0.02, 'whoosh', .5), (0.15, 'pop', .5), (0.30, 'pop2', .45), (1.28, 'pop2', .35), (4.02, 'swoosh', .4), (5.82, 'pop', .55), (5.86, 'sparkle', .35),
+    (6.82, 'scratch', .7), (7.20, 'boing', .5),
+    (8.36, 'whoosh', .55), (8.75, 'crunch', .45), (10.30, 'riser', .35), (11.50, 'pop2', .4), (12.30, 'pop2', .4), (14.24, 'boom', .8), (14.30, 'alarm', .4),
+    (15.46, 'whoosh', .55), (15.85, 'crunch', .45), (17.30, 'sparkle', .4), (18.46, 'tapestop', .45), (20.28, 'pop', .45), (21.42, 'pop2', .4), (23.04, 'swoosh', .45), (24.92, 'ding', .5), (24.95, 'sparkle', .35),
+    (25.92, 'whoosh', .55), (26.64, 'pop2', .4), (28.14, 'swoosh', .4), (29.72, 'pop', .5), (29.75, 'freeze', .3), (31.84, 'scratch', .7), (32.20, 'boing', .5),
+    (33.24, 'whoosh', .55), (33.30, 'flip', .35), (33.60, 'swoosh', .4), (34.42, 'freeze', .5), (35.32, 'pop2', .4), (35.74, 'pop', .45), (37.26, 'freeze', .35), (40.24, 'ding', .45),
+    (41.52, 'pop', .5), (41.70, 'hum', .3), (42.44, 'ding', .55), (43.42, 'sparkle', .4), (46.38, 'boing', .45), (46.40, 'pop', .45), (47.18, 'boing', .45), (47.20, 'pop', .45),
+    (48.24, 'whoosh', .55), (49.44, 'pop2', .4), (50.88, 'swoosh', .4), (51.76, 'pop', .55), (51.80, 'sparkle', .35), (53.20, 'scratch', .7), (53.58, 'boing', .5),
+    (54.32, 'whoosh', .55), (55.26, 'pop', .5), (58.80, 'pour', .45), (58.90, 'riser', .3), (60.30, 'buzzer', .5),
+    (61.20, 'whoosh', .55), (61.58, 'pop', .5), (62.32, 'ding', .5), (63.04, 'tapestop', .4), (65.08, 'riser', .3), (65.66, 'ding', .5),
+    (66.64, 'whoosh', .55), (66.70, 'pop', .45), (69.66, 'pop2', .4), (71.62, 'pop', .55), (72.48, 'pop', .55), (72.84, 'sparkle', .4),
     (73.82, 'whoosh', .55), (74.98, 'buzzer', .5), (76.45, 'swoosh', .5), (76.55, 'pop', .5), (77.22, 'click', .7), (77.24, 'confetti', .5), (77.30, 'fanfare', .4),
-]
-# 4 laranjas caindo (tempo do impacto = drop + 0.45)
-SFX = [x for x in SFX if x[1] != 'plop' or x[0] < 54] + [(d+.45, 'plop', .5) for d in (56.2, 56.6, 57.0, 57.52)]
+] + [(d+.5, 'plop', .5) for d in (56.2, 56.6, 57.0, 57.52)]
 
 # ---------------------------------------------------------------- música (síntese, Ré menor ~117 BPM, igual à referência)
 def music(dur):
