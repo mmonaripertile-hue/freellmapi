@@ -403,6 +403,41 @@ def cursor():
 def blood_drop():
     return '<path d="M0,-34 Q24,0 22,12 Q20,34 0,34 Q-20,34 -22,12 Q-24,0 0,-34 Z" fill="#E8263A" stroke="#FFFFFF" stroke-width="5"/><ellipse cx="-8" cy="10" rx="5" ry="9" fill="#FF9AA6"/>'
 
+
+# ---------------------------------------------------------------- boca de frente: bolinha por palavra / arquinho em repouso
+import re as _re
+_ORIG_HEAD = TN.cabeca_frente_nova
+_MOUTH = [0.0]
+def _head_bola(x, y, expressao):
+    svg = _ORIG_HEAD(x, y, 'satisfeita' if expressao == 'satisfeita' else 'feliz')
+    svg = _re.sub(r'<path d="[^"]*" fill="#B8452A"[^>]*/>', '', svg)   # lábios do sorriso
+    svg = _re.sub(r'<path d="[^"]*Z" fill="#FFFFFF"/>', '', svg)        # dentes
+    svg = _re.sub(r'<path d="[^"]*" fill="#D9705A"/>', '', svg)         # língua
+    lv = _MOUTH[0]; _MOUTH[0] = 0.0
+    if lv > 0.001:
+        r = lerp(3.5, 11.5, lv)
+        mouth = f'<circle cx="{x}" cy="{y+42}" r="{r:.2f}" fill="#5A1E0C"/>'
+    else:
+        mouth = f'<path d="M{x-9},{y+40} Q{x},{y+47} {x+9},{y+40}" fill="none" stroke="#5A1E0C" stroke-width="4" stroke-linecap="round"/>'
+    return svg.replace('<path d="M' + str(x - 9) + ',' + str(y + 22), mouth + '<path d="M' + str(x - 9) + ',' + str(y + 22), 1) if False else svg + mouth
+TN.cabeca_frente_nova = _head_bola
+# nível da bolinha: um "cresce e diminui" por palavra, ligado ao volume dessa palavra
+_wl = []
+for w, s0, e0 in merged:
+    seg = VOZ[int(s0*SR):int(e0*SR)]
+    _wl.append((s0, e0, float(np.sqrt(np.mean(seg**2))) if len(seg) else 0.))
+_wmax = max(v for _, _, v in _wl)
+def mouth_level(T):
+    lv = 0.
+    for i, (s0, e0, v) in enumerate(_wl):
+        if s0 - .03 <= T <= e0 + .03:
+            u = clamp((T - s0 + .03)/(e0 - s0 + .06))
+            lv = max(lv, (math.sin(math.pi*u)**.8)*lerp(.55, 1., v/_wmax))
+        nxt = _wl[i+1][0] if i+1 < len(_wl) else 1e9
+        if e0 < T < nxt and nxt - e0 < .25:
+            lv = max(lv, .12)   # fala contínua: a bolinha não some entre palavras
+    return lv
+
 # ---------------------------------------------------------------- Tia (código da skill, sem alterar)
 FLOOR = 1330
 def tia(vista, pose, T, cx, h, floor=FLOOR, flip=False, ph=0.0, talk=True):
@@ -416,9 +451,9 @@ def tia(vista, pose, T, cx, h, floor=FLOOR, flip=False, ph=0.0, talk=True):
     else:
         p['ombro_e'] += 2.2*sw(T, .37, ph); p['ombro_d'] += 2.2*sw(T, .37, ph+2.1)
         p['cotovelo_e'] += 3*sw(T, .49, ph+1); p['cotovelo_d'] += 3*sw(T, .49, ph+3)
-    expr = 'falando' if (talk and mouth_open(T)) else 'feliz'
-    # piscar (olho fechado da própria skill) só com boca fechada
-    if expr == 'feliz' and ((T + ph*1.7) % 3.9) < .1: expr = 'satisfeita'
+    expr = 'feliz'
+    if ((T + ph*1.7) % 3.9) < .1: expr = 'satisfeita'   # piscar
+    _MOUTH[0] = mouth_level(T) if talk else 0.0
     if vista == 'lado': body = TN._lado(p, expr)
     elif vista == 'frente': body = TN._frente_nova(p, expr)
     else: body = TN._frente_costas(p, expr, True)
@@ -535,7 +570,7 @@ def presenter_tia(T, moves, wave=True):
     pose = track(T, moves, DOWN)
     if wave:   # mão levantada acompanha a fala, como o apresentador do original
         for k in ('e', 'd'):
-            if pose.get('ombro_'+k, 0) > 110: pose['cotovelo_'+k] = pose['cotovelo_'+k] + 9*sw(T, 1.4)*(1 if mouth_open(T) else .4)
+            if pose.get('ombro_'+k, 0) > 110: pose['cotovelo_'+k] = pose['cotovelo_'+k] + 9*sw(T, 1.4)*(.4+.6*mouth_level(T))
     return rug() + tia('frente', pose, T, 540, 720, ph=.3)
 def A_vs(l, lc, li, r, rc, ri, t0, lit, t_r, t_q):
     def f(T, lt):
