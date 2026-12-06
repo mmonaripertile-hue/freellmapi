@@ -52,13 +52,19 @@ for n in range(NF):
     else:
         MOUTH.append(float(_open[max(0, i - 1):i + 2].mean()))
 
+_m, _prev = [], 0.0
+for v in MOUTH:
+    if v is None: _m.append(None); _prev = 0.0; continue
+    _prev = _prev + (v - _prev) * (0.75 if v > _prev else 0.45); _m.append(_prev)
+MOUTH = _m
+
 def mouth(t):
     n = int(t * FPS)
     return MOUTH[n] if 0 <= n < len(MOUTH) else None
 
 def speech(t):  # energia suavizada (gestos)
     i = int(t * 100)
-    s = _open[max(0, i - 25):i + 5]
+    s = _open[max(0, i - 50):i + 10]
     return float(s.mean()) if len(s) else 0.0
 
 # palavras (transcrição com tempos) + correção do início pelo envelope
@@ -91,7 +97,7 @@ def lerp(a, b, x): return a + (b - a) * x
 def gw(t, t0, t1, din=0.4, dout=0.4):
     """peso de gesto: entra com antecipação/overshoot, sai com ease."""
     if t < t0: return 0.0
-    if t < t1: return eiob(prog(t, t0, din))
+    if t < t1: return eio(prog(t, t0, din))
     return 1 - eio(prog(t, t1, dout))
 def show(t, t0, t1=99, din=0.28, dout=0.18):
     """(escala, opacidade) de elemento que entra com pop e sai com fade."""
@@ -276,7 +282,23 @@ def tia_inner(vista, pose, expr, ab):
     s = tn.tia_svg(vista, pose, e, abertura=ab if vista == "frente" else None)
     return s[s.index(">") + 1:s.rindex("</svg>")]
 
+MODE, FRAME, CALL, REC, SMOOTH = ["play"], [0], [0], [], {}
+def segment(t):
+    best = "A"
+    for k_, v_ in CUTS.items():
+        if v_ <= t and v_ >= CUTS.get(best, -1): best = k_
+    return best
+
 def tia(t, vista, pose, cx=540, foot=1660, k=1.38, expr="feliz", ab="auto", flip=False, extra="", breathe=True, shadow=True, rot=None):
+    idx = CALL[0]; CALL[0] += 1
+    if vista == "frente" and rot is None:
+        full = dict(tn.POSE_FRENTE, **pose)
+        if MODE[0] == "record":
+            REC.append((FRAME[0], idx, segment(t) + str(idx), full)); return ""
+        pose = SMOOTH.get((FRAME[0], idx), full)
+    elif MODE[0] == "record":
+        return ""
+    if callable(extra): extra = extra(pose)
     if ab == "auto": ab = mouth(t)
     inner = tia_inner(vista, pose, expr, ab)
     if not shadow: inner = inner.replace('<ellipse cx="200" cy="866" rx="120" ry="12" fill="#000" opacity="0.18"/>', "")
@@ -286,7 +308,8 @@ def tia(t, vista, pose, cx=540, foot=1660, k=1.38, expr="feliz", ab="auto", flip
         return f'<g transform="translate({wx:.1f},{wy:.1f}) rotate({R:.2f}) scale({k}) translate({-px},{-py})">{inner}</g>'
     by = 1 + (0.007 * math.sin(2 * math.pi * t / 3.4) if breathe else 0)
     sx = -k if flip else k
-    return f'<g transform="translate({cx:.1f},{foot:.1f}) scale({sx:.4f},{k*by:.4f}) translate(-200,-850)">{inner}</g>'
+    sway = 0.5 * math.sin(2 * math.pi * t / 4.6) if vista == "frente" else 0
+    return f'<g transform="translate({cx:.1f},{foot:.1f}) rotate({sway:.3f}) scale({sx:.4f},{k*by:.4f}) translate(-200,-850)">{inner}</g>'
 
 def tia_xy(x, y, cx=540, foot=1660, k=1.38):  # coordenada da Tia -> tela
     return cx + (x - 200) * k, foot + (y - 850) * k
@@ -309,15 +332,35 @@ def front_pose(t, **over):
 def blend(base, target, w):
     return {k: lerp(base[k], target.get(k, base[k]), w) for k in base}
 
+WALK_F, WALK_K = 0.85, 1.3
 def walk_pose(ph):
-    s = math.sin(ph)
-    return dict(tronco=7, coxa_f=24 * s, joelho_f=-(8 + 38 * max(0, -math.cos(ph)) * (s > -0.2)), coxa_t=-24 * s,
-                joelho_t=-(8 + 38 * max(0, math.cos(ph)) * (s < 0.2)), ombro_f=-22 * s, cotovelo_f=55 + 15 * s,
-                ombro_t=22 * s, cotovelo_t=55 - 15 * s)
+    s, c = math.sin(ph), math.cos(ph)
+    return dict(tronco=7 + 1.2 * math.cos(2 * ph), coxa_f=22 * s, joelho_f=-(5 + 48 * max(0, c) ** 2), coxa_t=-22 * s,
+                joelho_t=-(5 + 48 * max(0, -c) ** 2), ombro_f=-18 * s, cotovelo_f=50 + 10 * s, ombro_t=18 * s, cotovelo_t=50 - 10 * s)
+def _ankles(p):
+    a = []
+    for hxx, hyy, co, jo in ((210, 511, p["coxa_f"], p["joelho_f"]), (196, 499, p["coxa_t"], p["joelho_t"])):
+        kx, ky = tn._pt(hxx, hyy, co, 165); a.append(tn._pt(kx, ky, co + jo, 160))
+    return a
+def walk_foot(ph):  # desloca o corpo para o pé de apoio ficar sempre no chão
+    return (836 - max(y for _, y in _ankles(walk_pose(ph)))) * WALK_K
+_SCROLL = []
+def walk_scroll(t):  # o chão anda exatamente o que o pé de apoio empurra (sem patinar)
+    if not _SCROLL:
+        acc, dt = 0.0, 1 / 240
+        prev = _ankles(walk_pose(0))
+        for i in range(int(25 / dt)):
+            ph = 2 * math.pi * WALK_F * (i + 1) * dt
+            cur = _ankles(walk_pose(ph))
+            st = 0 if cur[0][1] >= cur[1][1] else 1
+            acc += max(0.0, prev[st][0] - cur[st][0]) * WALK_K
+            _SCROLL.append(acc); prev = cur
+    i = int(t * 240)
+    return _SCROLL[min(max(i, 0), len(_SCROLL) - 1)]
 
 def pushup(t, t0, cx=560, floor=1640, k=1.25):
     """Flexão de lado com IK: mãos fixas no chão, corpo reto girando no pé."""
-    rep = (t - t0) / 0.42
+    rep = (t - t0) / 0.9
     up = 0.5 + 0.5 * math.cos(2 * math.pi * rep)
     elev = lerp(6, 19, eio(up))
     R = 90 - elev
@@ -422,9 +465,9 @@ def scene(t):
     if t < C["B"]:  # ---------------- GANCHO
         out += room(0.15) + window(90, 330, night=0.2) + chair(800, 1180, 6, t) + floor_mess(1, t) + bed(-120, 1120, 0.0)
         p = front_pose(t)
-        g1 = gw(t, 0.0, WS(17) - 0.2, 0.5)  # mão na cabeça (sobrecarregada)
-        p = blend(p, dict(ombro_d=150, cotovelo_d=125), g1 * (1 if t < WS(17) else 0) + (1 - eio(prog(t, WS(17) - 0.1, 0.35))) * (t >= WS(17)))
-        g2 = gw(t, WS(17) - 0.15, 99)  # "Confia em mim": mão no peito + braço pra cima
+        g1 = gw(t, 0.0, WS(16) - 0.1, 0.5, 0.45)  # mão na cabeça (sobrecarregada), desce antes do "Confia"
+        p = blend(p, dict(ombro_d=150, cotovelo_d=125), g1)
+        g2 = gw(t, WS(16) + 0.1, 99, 0.6)  # "Confia em mim": mão no peito + braço pra cima
         p = blend(p, dict(cotovelo_d=-95, ombro_d=25, ombro_e=150, cotovelo_e=20), g2)
         expr = "satisfeita" if WS(17) + 0.1 < t < WS(17) + 0.6 else "feliz"
         extra = ""
@@ -446,8 +489,8 @@ def scene(t):
         ov += sparkles(540, 640, t, WS(17), 6)
         z = 1.35 - 0.35 * eob(prog(t, 0.0, 0.75))
         if t < WS(10): cam = (z, 540, 700, 540, 700 + (1 - z) * 0, 0, 0)
-        sh = 10 * math.exp(-(t - WS(10)) * 8) if t >= WS(10) else 0
-        cam = (z if t < 1 else 1.0, 540, 760, 540, 760, sh * math.sin(t * 90), sh * math.cos(t * 77))
+        sh = 4 * math.exp(-(t - WS(10)) * 9) if t >= WS(10) else 0
+        cam = (z if t < 1 else 1.0, 540, 760, 540, 760, sh * math.sin(t * 40), sh * math.cos(t * 33))
         if WS(17) - 0.1 < t:
             z2 = 1 + 0.08 * eob(prog(t, WS(17) - 0.1, 0.3))
             cam = (z2, 540, 760, 540, 760, 0, 0)
@@ -471,7 +514,7 @@ def scene(t):
                 if t >= C["B4"]:  # "Nada de celular": dedo balançando
                     g2 = gw(t, C["B4"], C["C"] - 0.2)
                     base = blend(base, dict(ombro_d=100, cotovelo_d=60 + 18 * math.sin((t - C["B4"]) * 14)), g2)
-            out += tia(t, "frente", base, cx=420 if t < C["B4"] else 440)
+            out += tia(t, "frente", base, cx=430)
         if C["B3"] <= t < C["B4"]:
             ov += grp(pill("6:30", 96, NAVY, YEL, border="#FFFFFF", bw=6, padx=40), 760, 560, *show(t, WS(27), 99))
             days = "STQQSSD"
@@ -531,17 +574,19 @@ def scene(t):
         cam = (1.0, 540, 960, 540, 960, 0, 0)
         if C["E"] <= t < C["F"]:  # zoom seco na cadeira com tremida
             z = 1 + 0.55 * eob(prog(t, C["E"], 0.3))
-            shk = 9 * math.exp(-(t - C["E"]) * 6)
-            cam = (z, 260, 1180, 420, 1060, shk * math.sin(t * 80), shk * math.cos(t * 63))
+            shk = 3 * math.exp(-(t - C["E"]) * 8)
+            cam = (z, 260, 1180, 420, 1060, shk * math.sin(t * 38), shk * math.cos(t * 31))
         if t >= C["F"]: cam = (1.0 + 0.1 * eio(prog(t, WS(76), 0.5)), 540, 700, 540, 700, 0, 0)
     elif t < C["I"]:  # ---------------- SEMANA 3: celular -> caminhada
         if t < C["H"]:
             out += room(0.2) + window(90, 330) + '<rect x="560" y="900" width="460" height="300" rx="40" fill="#1B3C93" stroke="#0A1C54" stroke-width="6"/>'
             p = front_pose(t, ombro_e=22, cotovelo_e=-112, ombro_d=22, cotovelo_d=-112)
-            hx1, hy1 = hand_front(p, "e"); hx2, hy2 = hand_front(p, "d")
-            px, py = (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 40
-            glow = '<circle cx="{:.0f}" cy="{:.0f}" r="110" fill="#7FD0FF" opacity="0.25"/>'.format(px, py - 60)
-            out += tia(t, "frente", p, extra=glow + grp(phone(0.8 + 0.2 * math.sin(t * 9), feed_off=t * 90), px, py, 0.5))
+            def held(pp):
+                hx1, hy1 = hand_front(pp, "e"); hx2, hy2 = hand_front(pp, "d")
+                px, py = (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 40
+                return ('<circle cx="{:.0f}" cy="{:.0f}" r="110" fill="#7FD0FF" opacity="0.25"/>'.format(px, py - 60)
+                        + grp(phone(0.8 + 0.2 * math.sin(t * 9), feed_off=t * 90), px, py, 0.5))
+            out += tia(t, "frente", p, extra=held)
             for i, (bx, by) in enumerate([(310, 600), (770, 560), (260, 820), (820, 800)]):
                 tt = C["G"] + 0.3 + i * 0.35
                 ov += grp(f'<rect x="-70" y="-34" width="140" height="68" rx="20" fill="#FFF" stroke="{NAVY}" stroke-width="4"/><circle cx="-36" cy="0" r="16" fill="{RED}"/><rect x="-10" y="-10" width="60" height="10" rx="5" fill="#C9CDD8"/><rect x="-10" y="6" width="40" height="10" rx="5" fill="#C9CDD8"/>',
@@ -549,12 +594,10 @@ def scene(t):
             ov += grp(txt(0, 0, "1", 220, YEL, stroke=NAVY, sw=20) + txt(0, 140, "SÓ UM", 56, "#FFF", stroke=NAVY, sw=10), 540, 560, *show(t, WS(84), 99))
             cam = (1.05 + 0.05 * prog(t, C["G"], 4), 540, 1000, 540, 1000, 0, 0)
         else:
-            sc = (t - C["H"]) * 260
-            out += city(sc)
-            ph = (t - C["H"]) * 2 * math.pi * 0.95
-            bob = -7 * abs(math.cos(ph))
+            out += city(walk_scroll(t - C["H"]))
+            ph = (t - C["H"]) * 2 * math.pi * WALK_F
             p = walk_pose(ph)
-            out += tia(t, "lado", p, cx=520, foot=1700 + bob, k=1.3)
+            out += tia(t, "lado", p, cx=520, foot=1700 + walk_foot(ph), k=WALK_K)
             # tentações: celulares voando em volta
             if t >= WS(96) - 0.2:
                 for i, (bx, by) in enumerate([(200, 700), (880, 640), (160, 1050), (900, 1000), (540, 470)]):
@@ -594,17 +637,18 @@ def scene(t):
                 ov += f'<line x1="{(t*2400 + k_*300) % 1300 - 200:.0f}" y1="{y_}" x2="{(t*2400 + k_*300) % 1300 - 60:.0f}" y2="{y_}" stroke="#FFF" stroke-width="6" opacity="0.35"/>'
         elif t < C["L"]:  # livro, 2 páginas
             p = front_pose(t, ombro_e=26, cotovelo_e=-100, ombro_d=26, cotovelo_d=-100)
-            hx1, hy1 = hand_front(p, "e"); hx2, hy2 = hand_front(p, "d")
-            bx, by = (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 50
             fl = [prog(t, WS(125), 0.35), prog(t, WS(126), 0.35)]
             pages = "".join(f'<path d="M0,-60 Q{lerp(80, -80, f):.0f},-70 {lerp(90, -90, f):.0f},-56 L{lerp(90, -90, f):.0f},56 Q{lerp(80, -80, f):.0f},44 0,60 Z" fill="#FFFFFF" stroke="#9AA8D0" stroke-width="3" opacity="{1 if 0 < f < 1 else 0}"/>' for f in fl)
             book = ('<path d="M0,-60 Q-50,-74 -96,-58 L-96,62 Q-50,46 0,62 Q50,46 96,62 L96,-58 Q50,-74 0,-60 Z" fill="#F4F1E8" stroke="#0A1C54" stroke-width="5"/>'
                     '<path d="M-80,-30 H-16 M-80,-6 H-16 M-80,18 H-26 M16,-30 H80 M16,-6 H80 M16,18 H70" stroke="#9AA8D0" stroke-width="4"/>' + pages)
-            out += tia(t, "frente", p, extra=grp(book, bx, by, 0.75))
+            def held(pp, book=book):
+                hx1, hy1 = hand_front(pp, "e"); hx2, hy2 = hand_front(pp, "d")
+                return grp(book, (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 50, 0.75)
+            out += tia(t, "frente", p, extra=held)
             ov += label(t, WS(125), 99, "2 páginas", 540, 560, "#6B5BD2", 48)
         elif t < C["M"]:  # qualquer coisa: dar de ombros
             p = blend(front_pose(t), dict(ombro_e=38, cotovelo_e=105, ombro_d=38, cotovelo_d=105), gw(t, C["L"] - 0.05, 99, 0.3))
-            out += tia(t, "frente", p, foot=1660 - 10 * eob(prog(t, C["L"], 0.3)) * (1 - prog(t, C["L"] + 0.3, 0.3)))
+            out += tia(t, "frente", p)
             for i, (qx, qy, cc) in enumerate([(300, 560, YEL), (780, 520, "#FF6B8A"), (540, 430, "#7CE0A3")]):
                 ov += grp(txt(0, 0, "?", 120, cc, stroke=NAVY, sw=12), qx, qy + math.sin(t * 5 + i) * 10, *show(t, C["L"] + i * 0.08, 99))
         else:  # confiança: duplo bíceps + medidor
@@ -616,7 +660,7 @@ def scene(t):
             ov += grp(meter, 540, 520, *show(t, WS(135), 99))
             if f >= 1: ov += sparkles(540, 560, t, WS(136) + 1.4, 7, 260)
         cam = (1.0, 540, 960, 540, 960, 0, 0)
-        if C["J"] <= t < C["K"]: cam = (1.0, 540, 960, 540, 960, 4 * math.sin(t * 70), 0)
+        pass
     elif t < C["O"]:  # ---------------- RESULTADO
         out += room(0.0) + window(90, 330)
         def st(i):
@@ -629,10 +673,11 @@ def scene(t):
         p = blend(p, dict(ombro_e=24, cotovelo_e=-106, ombro_d=24, cotovelo_d=-106), g)
         extra = ""
         if g > 0.3:
-            hx1, hy1 = hand_front(p, "e"); hx2, hy2 = hand_front(p, "d")
             ctrl = ('<path d="M-90,-30 Q-100,-50 -60,-50 L60,-50 Q100,-50 90,-30 L110,40 Q112,70 80,60 L40,20 L-40,20 L-80,60 Q-112,70 -110,40 Z" fill="#2A2A38" stroke="#0A0A10" stroke-width="5"/>'
                     '<circle cx="50" cy="-22" r="10" fill="#E8263A"/><circle cx="72" cy="-6" r="10" fill="#22AA64"/><path d="M-62,-22 H-34 M-48,-36 V-8" stroke="#DDD" stroke-width="8"/>')
-            extra = grp(ctrl, (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 20, 0.75 * eob(prog(t, WS(150), 0.3)), 1, math.sin(t * 6) * 6)
+            def extra(pp, ctrl=ctrl):
+                hx1, hy1 = hand_front(pp, "e"); hx2, hy2 = hand_front(pp, "d")
+                return grp(ctrl, (hx1 + hx2) / 2, (hy1 + hy2) / 2 - 20, 0.75 * eob(prog(t, WS(150), 0.3)), 1, math.sin(t * 2.5) * 3)
         out += tia(t, "frente", p, extra=extra, k=1.22, foot=1700)
         ov += label(t, WS(147), WS(149), "Não perfeito", 540, 700, RED, 44)
         ov += label(t, WS(152), 99, "No controle", 540, 700, GREEN, 48)
@@ -646,8 +691,10 @@ def scene(t):
         if t < WS(165) - 0.1:
             g = gw(t, C["O"], WS(164), 0.35, 0.3)
             p = blend(p, dict(ombro_d=55, cotovelo_d=70), g)
-            hx, hy = hand_front(p, "d")
-            extra = grp(phone(0.6, False, t * 120, grey=True), hx, hy - 60, 0.5) if t < WS(164) else ""
+            def extra(pp):
+                if t >= WS(164): return ""
+                hx, hy = hand_front(pp, "d")
+                return grp(phone(0.6, False, t * 120, grey=True), hx, hy - 60, 0.5)
             out += grp(bin_, 900, 1520, *show(t, WS(159), 99))
             if t >= WS(164):  # celular voa para o lixo
                 f = prog(t, WS(164), 0.45)
@@ -656,38 +703,45 @@ def scene(t):
             ov += label(t, WS(159), WS(164), "Conteúdo inútil", 330, 620, "#6B7390")
         else:
             out += grp(bin_, 900, 1520, 1, 1 - prog(t, WS(165), 0.2))
-            g = gw(t, WS(165) - 0.1, WS(170), 0.35, 0.4)
-            p = blend(p, dict(ombro_d=120, cotovelo_d=-10), g)  # aponta para o botão
-            g2 = gw(t, WS(171), 99, 0.45)
+            g = gw(t, WS(165) - 0.15, WS(170), 0.5, 0.5)  # tchauzinho
+            p = blend(p, dict(ombro_d=140, cotovelo_d=28 + 16 * math.sin(2 * math.pi * 1.5 * (t - WS(165)))), g)
+            g2 = gw(t, WS(171), 99, 0.55)
             p = blend(p, dict(ombro_e=90, cotovelo_e=95, ombro_d=90, cotovelo_d=95), g2)
             out += tia(t, "frente", p, expr="satisfeita" if t > WS(176) + 0.2 else "feliz")
             s_, o_ = show(t, WS(165) - 0.1, 99)
             ov += grp(f'<rect x="-1080" y="-50" width="2160" height="100" fill="{YEL}"/>' + txt(0, 2, "SIGA A TIA NASTÁCIA", 56, NAVY), 540, 196, 1, o_, -2)
-            clicked = t >= WS(166) + 0.1
-            press = 1 - 0.12 * math.sin(math.pi * prog(t, WS(166), 0.2))
-            btn = grp(f'<rect x="-110" y="-38" width="220" height="76" rx="38" fill="{"#8C93A8" if clicked else RED}"/>' + txt(0, 2, "Seguindo" if clicked else "Seguir", 38, "#FFF"), 345, 0, press)
-            avatar = (f'<clipPath id="av"><circle r="58"/></clipPath><circle r="62" fill="#FFF"/><g clip-path="url(#av)"><rect x="-60" y="-60" width="120" height="120" fill="#2A69DF"/>'
-                      f'<g transform="translate(0,4) scale(0.42) translate(-200,-187)">{tia_inner("frente", POSE_F0, "feliz", None)}</g></g>')
-            card = (f'<rect x="-480" y="-80" width="960" height="160" rx="80" fill="{NAVY}" stroke="#FFF" stroke-width="6"/>'
-                    + grp(avatar, -390, 0) + txt(-312, 2, "@tianastacia.dicas", 42, "#FFF", anchor="start") + btn)
-            ov += grp(card, 540, 1190, s_, o_)
-            # cursor clicando
-            if WS(165) < t < WS(166) + 0.7:
-                f = eio(prog(t, WS(165), WS(166) - WS(165)))
-                ov += grp('<path d="M0,0 L0,64 L16,48 L30,78 L42,72 L28,44 L50,44 Z" fill="#FFF" stroke="#0A1C54" stroke-width="5"/>', lerp(950, 890, f), lerp(1500, 1205, f), press)
-            if clicked:  # confete
+            if t >= WS(166) + 0.1:  # confete caindo da faixa
                 rnd = random.Random(5); ft = t - WS(166) - 0.1
                 for i in range(46):
-                    vx, vy = rnd.uniform(-700, 700), rnd.uniform(-1500, -700)
-                    x_ = 540 + vx * ft; y_ = 1100 + vy * ft + 1300 * ft * ft
+                    vx, vy = rnd.uniform(-420, 420), rnd.uniform(-60, 220)
+                    x_ = 540 + vx * ft + math.sin(ft * 4 + i) * 18; y_ = 262 + vy * ft + 500 * ft * ft
                     if y_ < 2000:
-                        ov += grp(f'<rect x="-10" y="-5" width="20" height="10" fill="{CLOTH[i%7]}"/>', x_, y_, 1.4, 1, ft * rnd.uniform(200, 900))
+                        ov += grp(f'<rect x="-10" y="-5" width="20" height="10" fill="{CLOTH[i%7]}"/>', x_, y_, 1.4, 1, ft * rnd.uniform(120, 420))
         cam = (1.0, 540, 960, 540, 960, 0, 0)
     return out, ov, cam
 
 POSE_F0 = dict(tn.POSE_FRENTE)
 
+def precompute():
+    MODE[0] = "record"
+    for n in range(NF):
+        FRAME[0] = n; CALL[0] = 0; scene(n / FPS)
+    MODE[0] = "play"
+    w, z, sub = 2 * math.pi * 2.0, 0.78, 4
+    dt = 1 / FPS / sub
+    state, last = {}, {}
+    for n, idx, track, pose in REC:
+        if last.get(idx) != (track, n - 1):
+            state[idx] = ({k_: v_ for k_, v_ in pose.items()}, {k_: 0.0 for k_ in pose})
+        x, v = state[idx]
+        for _ in range(sub):
+            for k_ in pose:
+                a = w * w * (pose[k_] - x[k_]) - 2 * z * w * v[k_]
+                v[k_] += a * dt; x[k_] += v[k_] * dt
+        SMOOTH[(n, idx)] = dict(x); last[idx] = (track, n)
+
 def frame_svg(t):
+    FRAME[0] = int(round(t * FPS)); CALL[0] = 0
     out, ov, (z, fx, fy, px, py, shx, shy) = scene(t)
     camt = f"translate({px+shx:.1f},{py+shy:.1f}) scale({z:.4f}) translate({-fx:.1f},{-fy:.1f})"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{DEFS}'
@@ -795,7 +849,7 @@ def sfx_cues():
     for i in range(0, 30, 3): a((WS(141) + i * 0.03, "tick", -2))
     a((WS(147) - 0.1, "buzz", -4)); a((WS(150), "pop", 0)); a((WS(152), "ding", -2))
     a((C["O"], "whoosh", -6)); a((WS(159), "pop", 0)); a((WS(164), "whoosh", -2)); a((WS(164) + 0.45, "clunk", 0))
-    a((WS(165) - 0.1, "whoosh", -6)); a((WS(165), "pop", 0)); a((WS(166), "click", 2)); a((WS(166) + 0.1, "fanfare", -2))
+    a((WS(165) - 0.1, "whoosh", -6)); a((WS(165), "pop", 0)); a((WS(166) + 0.1, "fanfare", -2))
     return c
 
 def music(n):
@@ -874,6 +928,7 @@ def render_chunk(args):
 
 def main():
     out_dir = os.path.join(HERE, "out"); os.makedirs(out_dir, exist_ok=True)
+    precompute()
     if len(sys.argv) > 2 and sys.argv[1] == "preview":
         for ts in sys.argv[2].split(","):
             open(os.path.join(out_dir, f"p_{float(ts):05.2f}.png"), "wb").write(render_png(float(ts), 540))
