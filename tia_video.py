@@ -170,7 +170,7 @@ def zzz(x, y, t):
     out = ""
     for k in range(3):
         p = ((t * 0.7) + k / 3) % 1
-        out += txt(x + p * 90 + math.sin(p * 6) * 10, y - p * 160, "Z", 46 + 26 * p, "#FFFFFF", op=math.sin(math.pi * p), stroke=NAVY, sw=6)
+        out += txt(x - p * 70 + math.sin(p * 6) * 8, y - p * 150, "z", 34 + 18 * p, "#FFFFFF", op=0.85 * math.sin(math.pi * p))
     return out
 def drop(x, y, s=1):
     return grp('<path d="M0,-22 Q14,0 10,10 Q0,22 -10,10 Q-14,0 0,-22 Z" fill="#8FD3FF" stroke="#FFF" stroke-width="3"/>', x, y, s)
@@ -404,6 +404,24 @@ def calendar(cell, state_fn, labels=True):
             s += f'<circle cx="{-cell*0.75:.1f}" cy="{r*(cell+g)+cell/2:.1f}" r="{cell*0.38:.1f}" fill="{NAVY}" stroke="#FFF" stroke-width="3"/>' + txt(-cell * 0.75, r * (cell + g) + cell / 2 + 1, str(r + 1), cell * 0.5, "#FFF")
     return s
 def CAL_W(cell): return 7 * cell + 6 * cell * 0.18
+def cal_card(cell, state_fn, cx, cy, sc=1.0, op=1.0):
+    """Calendário médio: cabeçalho vermelho "30 DIAS", dias numerados, linhas = semanas. Centrado em (cx, cy)."""
+    g = cell * 0.18
+    gw_, gh_ = CAL_W(cell), 5 * cell + 4 * g
+    x0, y0 = -cell * 1.35, -cell * 1.5
+    w, h = gw_ - x0 + cell * 0.3, gh_ - y0 + cell * 0.3
+    hd = cell * 1.15
+    nums = ""
+    for i in range(30):
+        st = state_fn(i)
+        if st[0] in (0, 1) and (len(st) < 2 or st[1] > 0.3):
+            r, c = divmod(i, 7)
+            nums += txt(c * (cell + g) + cell / 2, r * (cell + g) + cell / 2 + 1, str(i + 1), cell * 0.42, NAVY, op=min(1, st[1] if len(st) > 1 else 1))
+    rings = "".join(f'<rect x="{x0 + w*f - cell*0.1:.1f}" y="{y0 - cell*0.25:.1f}" width="{cell*0.2:.1f}" height="{cell*0.5:.1f}" rx="{cell*0.1:.1f}" fill="#DCE8FF" stroke="{NAVY}" stroke-width="3"/>' for f in (0.25, 0.75))
+    card = (f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{cell*0.35:.1f}" fill="{NAVY}" stroke="#FFF" stroke-width="{max(3, cell*0.1):.1f}"/>'
+            f'<path d="M{x0:.1f},{y0+hd:.1f} V{y0+cell*0.35:.1f} Q{x0:.1f},{y0:.1f} {x0+cell*0.35:.1f},{y0:.1f} H{x0+w-cell*0.35:.1f} Q{x0+w:.1f},{y0:.1f} {x0+w:.1f},{y0+cell*0.35:.1f} V{y0+hd:.1f} Z" fill="{RED}" stroke="#FFF" stroke-width="{max(3, cell*0.1):.1f}"/>'
+            + rings + txt(x0 + w / 2, y0 + hd / 2 + 1, "30 DIAS", cell * 0.62, "#FFFFFF") + calendar(cell, state_fn) + nums)
+    return grp(grp(card, -(x0 + w / 2), -(y0 + h / 2)), cx, cy, sc, op)
 
 def subtitle(t):
     for i, (w, s, e) in enumerate(WORDS):
@@ -452,9 +470,8 @@ def hud(t):
         cell = 30
         # transição do calendário grande (gancho) para o canto
         p = eio(prog(t, CUTS["B"], 0.55))
-        bigc, x0, y0 = 56, 540 - CAL_W(56) / 2 + 20, 250
-        cx, cy, cc = lerp(x0, 1080 - 40 - CAL_W(cell), p), lerp(y0, 285, p), lerp(bigc, cell, p)
-        s += grp(calendar(cc, cal_state_week(t, wk)), cx, cy)
+        cc = lerp(36, cell, p)
+        s += cal_card(cc, cal_state_week(t, wk), lerp(865, 900, p), lerp(470, 365, p))
     return s
 
 def scene(t):
@@ -478,18 +495,16 @@ def scene(t):
         out += grp(scribble(120, t), 540, 470 + math.sin(t * 3) * 8, max(0, sc))
         ov += label(t, 0.25, WS(10) - 0.1, "Vida bagunçada", 300, 640, RED, tip=(430, 520))
         # "30 DIAS" carimbo
-        s30, o30 = show(t, WS(10), WS(12) - 0.05, 0.25)
-        ov += grp(txt(0, 0, "30 DIAS", 150, YEL, stroke=NAVY, sw=18), 540, 520, 1.4 - 0.4 * eob(prog(t, WS(10), 0.25)), o30, -6)
-        if t >= WS(12) - 0.05:
+        if t >= WS(10):
             def st(i):
                 r = i // 7
                 tr = WS(13) + r * 0.28
-                return (1, 1 + 0.15 * math.sin(math.pi * prog(t, tr, 0.25))) if t >= tr and r < 4 else (0, eob(prog(t, WS(12) - 0.05 + i * 0.012, 0.3)))
-            ov += grp(calendar(56, st), 540 - CAL_W(56) / 2 + 20, 250)
+                return (1, 1 + 0.15 * math.sin(math.pi * prog(t, tr, 0.25))) if t >= tr and r < 4 else (0, eob(prog(t, WS(10) + 0.15 + i * 0.012, 0.3)))
+            ov += cal_card(36, st, 865, 470, eob(prog(t, WS(10), 0.3)), cl((t - WS(10)) / 0.08))
         ov += sparkles(540, 640, t, WS(17), 6)
         z = 1.35 - 0.35 * eob(prog(t, 0.0, 0.75))
         if t < WS(10): cam = (z, 540, 700, 540, 700 + (1 - z) * 0, 0, 0)
-        sh = 4 * math.exp(-(t - WS(10)) * 9) if t >= WS(10) else 0
+        sh = 0
         cam = (z if t < 1 else 1.0, 540, 760, 540, 760, sh * math.sin(t * 40), sh * math.cos(t * 33))
         if WS(17) - 0.1 < t:
             z2 = 1 + 0.08 * eob(prog(t, WS(17) - 0.1, 0.3))
@@ -504,7 +519,7 @@ def scene(t):
             out += tia(t, "lado", dict(tronco=0, coxa_f=0, joelho_f=-4, coxa_t=0, joelho_t=-4, ombro_f=8, cotovelo_f=20, ombro_t=-4, cotovelo_t=10),
                        k=0.9, expr="satisfeita", rot=(600, 1158 + math.sin(t * 2.2) * 3, -90, 200, 505), shadow=False)
             out += '<path d="M590,1100 Q660,1040 840,1060 L840,1214 L590,1214 Z" fill="#6FA0F2" stroke="#1E3F95" stroke-width="5"/>'
-            out += zzz(330, 980, t)
+            out += zzz(250, 940, t)
             ov += grp(pill("22:30", 96, NAVY, YEL, border="#FFFFFF", bw=6, padx=40), 760, 560, *show(t, WS(25), 99))
         else:
             base = front_pose(t)
@@ -591,7 +606,7 @@ def scene(t):
                 tt = C["G"] + 0.3 + i * 0.35
                 ov += grp(f'<rect x="-70" y="-34" width="140" height="68" rx="20" fill="#FFF" stroke="{NAVY}" stroke-width="4"/><circle cx="-36" cy="0" r="16" fill="{RED}"/><rect x="-10" y="-10" width="60" height="10" rx="5" fill="#C9CDD8"/><rect x="-10" y="6" width="40" height="10" rx="5" fill="#C9CDD8"/>',
                           bx, by + math.sin(t * 3 + i) * 6, *show(t, tt, WS(84) - 0.1))
-            ov += grp(txt(0, 0, "1", 220, YEL, stroke=NAVY, sw=20) + txt(0, 140, "SÓ UM", 56, "#FFF", stroke=NAVY, sw=10), 540, 560, *show(t, WS(84), 99))
+            ov += grp(f'<rect x="-95" y="-105" width="190" height="210" rx="28" fill="#FFFFFF" stroke="{NAVY}" stroke-width="6"/>' + txt(0, -18, "1", 120, NAVY) + txt(0, 66, "SÓ UM", 38, RED), 870, 600, *show(t, WS(84), 99))
             cam = (1.05 + 0.05 * prog(t, C["G"], 4), 540, 1000, 540, 1000, 0, 0)
         else:
             out += city(walk_scroll(t - C["H"]))
@@ -630,8 +645,8 @@ def scene(t):
             out += '<rect x="40" y="1600" width="1000" height="26" rx="13" fill="#7B4FD0" stroke="#0A1C54" stroke-width="5"/>'
             out += body
             n = min(10, 1 + int((t - C["J"]) / ((C["K"] - C["J"]) / 10.5)))
-            ov += grp(txt(0, 0, str(n), 170, YEL, stroke=NAVY, sw=18) + txt(0, 112, "FLEXÕES", 40, "#FFF", stroke=NAVY, sw=8), 820, 640, 1 + 0.12 * math.sin(math.pi * (((t - C["J"]) * 10.5 / (C["K"] - C["J"])) % 1)))
-            ov += grp(txt(0, 0, "▶▶ x4", 54, "#FFF", stroke=NAVY, sw=8), 230, 560, 1, 0.9)
+            ov += grp(f'<rect x="-100" y="-100" width="200" height="200" rx="28" fill="{NAVY}" stroke="#FFF" stroke-width="6"/>' + txt(0, -16, str(n), 100, YEL) + txt(0, 62, "FLEXÕES", 30, "#FFF"), 860, 600, 1 + 0.05 * math.sin(math.pi * (((t - C["J"]) * 10.5 / (C["K"] - C["J"])) % 1)))
+            ov += grp(pill("▶▶ x4", 40, NAVY, "#FFF"), 220, 560)
             for k_ in range(5):  # linhas de velocidade
                 y_ = 1300 + k_ * 40
                 ov += f'<line x1="{(t*2400 + k_*300) % 1300 - 200:.0f}" y1="{y_}" x2="{(t*2400 + k_*300) % 1300 - 60:.0f}" y2="{y_}" stroke="#FFF" stroke-width="6" opacity="0.35"/>'
@@ -649,14 +664,14 @@ def scene(t):
         elif t < C["M"]:  # qualquer coisa: dar de ombros
             p = blend(front_pose(t), dict(ombro_e=38, cotovelo_e=105, ombro_d=38, cotovelo_d=105), gw(t, C["L"] - 0.05, 99, 0.3))
             out += tia(t, "frente", p)
-            for i, (qx, qy, cc) in enumerate([(300, 560, YEL), (780, 520, "#FF6B8A"), (540, 430, "#7CE0A3")]):
-                ov += grp(txt(0, 0, "?", 120, cc, stroke=NAVY, sw=12), qx, qy + math.sin(t * 5 + i) * 10, *show(t, C["L"] + i * 0.08, 99))
+            for i, (qx, qy, cc) in enumerate([(190, 540, "#E89A00"), (890, 540, "#FF4D6D"), (170, 760, GREEN)]):
+                ov += grp(f'<circle r="44" fill="{cc}" stroke="#FFF" stroke-width="6"/>' + txt(0, 2, "?", 56, "#FFF"), qx, qy + math.sin(t * 2.5 + i) * 6, *show(t, C["L"] + i * 0.08, 99))
         else:  # confiança: duplo bíceps + medidor
             p = blend(front_pose(t), dict(ombro_e=90, cotovelo_e=95, ombro_d=90, cotovelo_d=95), gw(t, WS(132) - 0.05, 99, 0.45))
             out += tia(t, "frente", p, expr="satisfeita" if WS(140) < t else "feliz")
             f = eio(prog(t, WS(136), 1.4))
             meter = (f'<rect x="-300" y="-34" width="600" height="68" rx="34" fill="{NAVY}" stroke="#FFF" stroke-width="6"/>'
-                     f'<rect x="-290" y="-24" width="{580*f:.0f}" height="48" rx="24" fill="{GREEN}"/>' + txt(0, 2, f"CONFIANÇA {int(f*100)}%", 38, "#FFF", stroke=NAVY, sw=6))
+                     f'<rect x="-290" y="-24" width="{580*f:.0f}" height="48" rx="24" fill="{GREEN}"/>' + txt(0, 2, f"CONFIANÇA {int(f*100)}%", 36, "#FFF"))
             ov += grp(meter, 540, 520, *show(t, WS(135), 99))
             if f >= 1: ov += sparkles(540, 560, t, WS(136) + 1.4, 7, 260)
         cam = (1.0, 540, 960, 540, 960, 0, 0)
@@ -667,7 +682,7 @@ def scene(t):
             tt = WS(141) + i * 0.03
             if i == 17 and t >= WS(147) - 0.1: return (3, eob(prog(t, WS(147) - 0.1, 0.3)))
             return (2, eob(prog(t, tt, 0.25))) if t >= tt else (0, 1)
-        ov += grp(calendar(58, st), 540 - CAL_W(58) / 2 + 20, 240)
+        ov += cal_card(50, st, 540, 410)
         p = front_pose(t)
         g = gw(t, WS(150) - 0.2, 99)
         p = blend(p, dict(ombro_e=24, cotovelo_e=-106, ombro_d=24, cotovelo_d=-106), g)
@@ -821,7 +836,7 @@ def sfx(kind, seed=0):
 def sfx_cues():
     C = CUTS; c = []
     a = c.append
-    a((0.0, "whoosh", -4)); a((0.02, "hit", -2)); a((0.3, "pop", 0)); a((WS(10), "hit", 0)); a((WS(12) - 0.05, "whoosh", -6))
+    a((0.0, "whoosh", -4)); a((0.02, "hit", -2)); a((0.3, "pop", 0)); a((WS(10), "pop", 0)); a((WS(10) + 0.05, "page", -4))
     for r in range(4): a((WS(13) + r * 0.28, "tick", 0))
     a((WS(17), "sparkle", -2))
     a((C["B"], "whoosh", -6)); a((C["B"] + 0.1, "pop", -2)); a((C["B2"], "whoosh", -6)); a((WS(25) + 0.05, "pop", 0)); a((WS(25) + 0.3, "snore", -6))
