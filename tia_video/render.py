@@ -411,8 +411,9 @@ def tia(t, vista, pose, x, yf, h, mouth=None, expr=None, flip=False, rot=0.0, sq
         svg = T.tia_svg(vista, pose, expr)
     inner = svg[svg.index(">") + 1: svg.rindex("</svg>")]
     s = h / 900
-    br = 0.009 * math.sin(2 * math.pi * t / 3.4)  # respiração
-    sway = 0.9 * math.sin(2 * math.pi * t / 4.1) + rot  # transferência de peso
+    br = 0.0  # Tia parada: sem balanço nem tremor
+    sway = rot
+    squash = 0.0
     fl = -1 if flip else 1
     return (f'<g transform="translate({x:.1f},{yf:.1f}) rotate({sway:.2f}) scale({fl * s * (1 - br*0.4 + squash*0.5):.4f},{s * (1 + br - squash):.4f}) translate(-200,-850)">{inner}</g>')
 
@@ -423,6 +424,25 @@ def fk_lado(p, ombro, cot):
     x, y = sx + 4, sy + 8
     ex, ey = T._pt(x, y, ombro, 118)
     return T._pt(ex, ey, ombro + cot, 108)
+
+
+def fk_frente(ombro, cot):
+    """mão direita da tela (braço "d") na vista de frente, igual à geometria de _frente_nova."""
+    sx, sy = 302, 309
+    c = max(-120, min(150, cot))
+    ex, ey = T._pt(sx, sy, ombro, 118)
+    return T._pt(ex, ey, ombro + c, 108)
+
+
+def ik_frente(target):
+    best = None
+    for o in range(-60, 181, 2):
+        for c in range(-120, 151, 2):
+            hx, hy = fk_frente(o, c)
+            d = (hx - target[0]) ** 2 + (hy - target[1]) ** 2
+            if best is None or d < best[0]:
+                best = (d, o, c)
+    return best[1], best[2]
 
 
 def ik_lado(p, target):
@@ -443,11 +463,9 @@ BASE_F = dict(T.POSE_FRENTE)
 
 def tia_mesa(t, mo, keys, extra_rot=0.0, squash=0.0, expr=None):
     p = pose_at(t, keys, BASE_F)
-    wb = word_beat(t) if mo is not None else 0
-    p["cotovelo_d"] = p.get("cotovelo_d", 0) + 10 * wb  # gesto acompanha a fala
-    p["ombro_d"] = p.get("ombro_d", 0) + 4 * wb
+    wb = 0.0  # sem tremelique no ritmo das palavras
     return tia(t, "frente", p, TIA_FRONT["x"], TIA_FRONT["yf"] + 6 * wb, TIA_FRONT["h"], mo, expr=expr,
-               rot=extra_rot + 0.8 * wb, squash=squash)
+               rot=0.0, squash=0.0)
 
 
 SCENES = []  # (t0, t1, func(t, mo) -> (world_svg, ui_svg), camera(t)->(zoom,cx,cy,shake))
@@ -524,7 +542,7 @@ def s1(t, mo):
     keys = [(0.0, dict(ombro_e=20, cotovelo_e=-95, ombro_d=20, cotovelo_d=-95), 0.01),  # braços cruzados na barriga
             (2.9, dict(ombro_e=95, cotovelo_e=95, ombro_d=95, cotovelo_d=95), 0.45),  # bíceps no glow-up
             (4.2, dict(ombro_e=10, cotovelo_e=0, ombro_d=40, cotovelo_d=75), 0.4)]
-    w = bg_kitchen(t) + tia_mesa(t, mo, keys, squash=0.05 * spring(t, T_ATR, 3, 4)) + table()
+    w = bg_kitchen(t) + tia_mesa(t, mo, keys) + table()
     w += grp(plate([grp(broccoli(), -110, -20, 0.9), grp(carrot(0.45), 40, -10, 1, -8), grp(kiwi(0.32), 140, -20)]), 540, 1110, 1)
     if t >= T_ATR:
         w += sparkles(t, T_ATR, [(300, 420, 46), (800, 380, 54), (250, 760, 38), (840, 720, 44), (540, 260, 40), (700, 560, 30)])
@@ -537,7 +555,7 @@ def s1(t, mo):
     return w, ui
 
 
-SCENES.append((0.0, 5.28, s1, lambda t: (lerp(1.35, 1.0, ease_io_back(t / 0.9, 0.5)) + 0.05 * spring(t, T_ATR, 2, 3), 540, lerp(700, 960, ease_io(t / 0.9)), spring(t, T_ATR, 10, 6))))
+SCENES.append((0.0, 5.28, s1, lambda t: (lerp(1.35, 1.0, ease_io_back(t / 0.9, 0.5)) + 0.05 * spring(t, T_ATR, 2, 3), 540, lerp(700, 960, ease_io(t / 0.9)), 0.0)))
 sfx(0.0, "whoosh", -2); sfx(0.05, "record", -4); sfx(T_ATR - 0.02, "shutter", 0); sfx(T_ATR + 0.05, "shimmer", -1)
 sfx(T_ATR + 0.05, "pop", -2); sfx(4.44, "ding", -3)
 
@@ -622,23 +640,26 @@ def s4(t, mo):
     global _MOUTH_TGT
     ui = title(t, 15.8, 25.85, "Estudo · 6 semanas") + (tracker(t) if t < 21.95 else "")
     if t < 21.95:
-        w = bg_kitchen(t) + table(1060)
+        w = bg_kitchen(t)
         if _MOUTH_TGT is None:
-            _MOUTH_TGT = (ik_lado(POSE_L, (300, 236)), ik_lado(POSE_L, (330, 470)))
+            _MOUTH_TGT = (ik_frente((205, 335)), ik_frente((262, 500)))
         (o1, c1), (o0, c0) = _MOUTH_TGT[0], _MOUTH_TGT[1]
         cyc = (t - 16.0) / 1.15  # garfada contínua no ritmo
         e = 0.5 - 0.5 * math.cos(2 * math.pi * cyc) if t > 16.0 else 0
         e = ease_io(e)
-        p = dict(POSE_L, ombro_f=lerp(o0, o1, e), cotovelo_f=lerp(c0, c1, e))
-        mx = mo if e < 0.75 else (0.15 + 0.5 * abs(math.sin(t * 14)))  # mastiga quando a mão está na boca
-        hx, hy = fk_lado(p, p["ombro_f"], p["cotovelo_f"])
-        s = 1500 / 900
-        tia_s = tia(t, "lado", p, 470, 1640, 1500, mx)
-        # cenoura na mão (acompanha a mão pela cinemática da skill)
-        sx_, sy_ = 470 + (hx - 200) * s, 1640 + (hy - 850) * s
-        car = grp(carrot(0.42), sx_ + 20, sy_ - 10, 1, rot=-40 - 20 * e)
-        w += tia_s + car + table(1060)
-        w += grp(plate([grp(broccoli(), -120, -20, 0.9), grp(kiwi(0.3), 0, -16), grp(carrot(0.4), 120, -10, 1, 10)]), 720, 1150, 1)
+        p = dict(BASE_F, ombro_e=8, cotovelo_e=0, ombro_d=lerp(o0, o1, e), cotovelo_d=lerp(c0, c1, e))
+        mx = mo if e < 0.75 else (0.15 + 0.5 * abs(math.sin(t * 14)))  # mastiga quando a cenoura chega na boca
+        hx, hy = fk_frente(p["ombro_d"], p["cotovelo_d"])
+        s = TIA_FRONT["h"] / 900
+        w += tia(t, "frente", p, TIA_FRONT["x"], TIA_FRONT["yf"], TIA_FRONT["h"], mx)
+        # cenoura na mão, apontando para a boca (acompanha a mão pela cinemática da skill)
+        sx_, sy_ = TIA_FRONT["x"] + (hx - 200) * s, TIA_FRONT["yf"] + (hy - 850) * s
+        bx, by = TIA_FRONT["x"], TIA_FRONT["yf"] + (242 - 850) * s  # boca na tela
+        ang = math.degrees(math.atan2(by - sy_, bx - sx_))
+        csc = 0.5 * lerp(0.85, 1.0, e)
+        w += f'<g transform="translate({sx_:.1f},{sy_ - 6:.1f}) rotate({ang:.1f}) scale({csc:.3f}) translate(128,0)">{carrot(1.0)}</g>'
+        w += table()
+        w += grp(plate([grp(broccoli(), -110, -20, 0.9), grp(kiwi(0.32), 20, -20), grp(carrot(0.4), 140, -10, 1, 10)]), 540, 1110, 1)
         # calendário: semanas 1→6
         n = 1
         if t >= 19.38:
@@ -670,7 +691,7 @@ def s4(t, mo):
 
 
 SCENES.append((15.75, 25.85, s4, lambda t: ((1.0 if t < 21.95 else lerp(1.12, 1.0, ease_io_back((t - 21.95) / 0.6, 0.6))), 540, 960,
-                                            spring(t, 22.06, 9, 6) * 0.6)))
+                                            0.0)))
 sfx(15.8, "whoosh", -5); sfx(16.04, "pop", -5); sfx(18.12, "pop", -5)
 for k in range(6):
     sfx(19.38 + k * 0.12, "page", -4)
@@ -805,7 +826,7 @@ def s8(t, mo):
     return w, ui
 
 
-SCENES.append((43.5, 50.85, s8, lambda t: ((1.0 + 0.05 * spring(t, 43.9, 3, 4)) if t < 49.3 else lerp(1.15, 1.0, ease_io_back((t - 49.3) / 0.5, 0.6)), 540, 960, spring(t, 43.9, 10, 7))))
+SCENES.append((43.5, 50.85, s8, lambda t: ((1.0 + 0.05 * spring(t, 43.9, 3, 4)) if t < 49.3 else lerp(1.15, 1.0, ease_io_back((t - 49.3) / 0.5, 0.6)), 540, 960, spring(t, 43.9, 10, 7) if t < 49.3 else 0.0)))
 sfx(43.6, "whoosh", -3); sfx(43.9, "slam", 0); sfx(44.6, "whoosh", -6); sfx(45.05, "thud", -6)
 for i in range(len(BRICKS)):
     sfx(46.42 + i * 0.14 + 0.2, "brick", -8)
@@ -839,8 +860,7 @@ def s10(t, mo):
     keys = [(53.8, dict(ombro_e=40, cotovelo_e=70, ombro_d=40, cotovelo_d=70), 0.4),
             (55.5, dict(ombro_e=25, cotovelo_e=-95, ombro_d=25, cotovelo_d=-95), 0.4),   # mão na barriga
             (56.85, dict(ombro_e=150, cotovelo_e=20, ombro_d=150, cotovelo_d=20), 0.35)]  # "beleza!"
-    rub = 8 * math.sin(t * 9) if 55.9 < t < 56.8 else 0
-    keys2 = keys + [(55.9, dict(cotovelo_e=-95 + rub, cotovelo_d=-95 - rub), 0.05)] if 55.9 < t < 56.8 else keys
+    keys2 = keys
     expr = "satisfeita" if 56.1 < t < 56.8 else None
     w = bg_kitchen(t) + tia_mesa(t, mo, keys2, expr=expr) + table()
     w += grp(plate([grp(broccoli(), -140, -24, 0.8), grp(carrot(0.45), -20, -10, 1, -8), grp(kiwi(0.3), 120, -26), grp(avocado(0.22), 60, -6)]), 540, 1110, 1)
@@ -861,10 +881,8 @@ def s11(t, mo):
             (61.7, dict(ombro_e=95, cotovelo_e=95, ombro_d=95, cotovelo_d=95), 0.4),
             (63.2, dict(ombro_e=150, cotovelo_e=20, ombro_d=150, cotovelo_d=20), 0.35)]
     p = pose_at(t, keys, BASE_F)
-    slump = 0.04 * cl((t - 59.2) / 0.3) * cl((61.6 - t) / 0.3)  # "Cansado..." ombros caem
-    jump = 60 * max(0, math.sin(math.pi * cl((t - 63.4) / 0.45)))
     w = bg_kitchen(t)
-    w += tia(t, "frente", p, lerp(470, 540, ease_io_back((t - 61.7) / 0.5, 0.6)), 1330 - jump, 1150, mo, squash=slump, rot=lerp(-2, 0, ease_io((t - 61.7) / 0.5)))
+    w += tia(t, "frente", p, lerp(470, 540, ease_io_back((t - 61.7) / 0.5, 0.6)), 1330, 1150, mo)
     ui = ""
     if t < 61.7:
         ui += grp(phone(t), 820, 760, pop(t, 59.4, 0.4) * cl((61.7 - t) / 0.2), rot=6)
@@ -889,7 +907,7 @@ def s11(t, mo):
     return w, ui
 
 
-SCENES.append((59.15, DUR, s11, lambda t: (lerp(1.12, 1.0, ease_io_back((t - 59.15) / 0.6, 0.6)), 540, 960, spring(t, 61.7, 8, 6) * 0.5)))
+SCENES.append((59.15, DUR, s11, lambda t: (lerp(1.12, 1.0, ease_io_back((t - 59.15) / 0.6, 0.6)), 540, 960, 0.0)))
 sfx(59.15, "whoosh", -4); sfx(59.3, "sad", -5); sfx(60.42, "buzzer", -3); sfx(61.7, "whoosh", -3); sfx(61.85, "pop", -4)
 sfx(62.42, "click", 0); sfx(62.46, "ding", -4); sfx(63.4, "confetti", -1); sfx(63.42, "fanfare", -2)
 
@@ -940,8 +958,8 @@ def frame_svg(n):
     mo = MOUTHS[n]
     world, ui = f(t, mo)
     z, cx, cy, sh = cam(t)
-    drift_x = 4 * math.sin(t * 0.9) + 14 * sh
-    drift_y = 3 * math.sin(t * 1.3 + 1) + 8 * sh
+    drift_x = 14 * sh  # sem câmera balançando; só o impacto dos números nas cenas sem a Tia
+    drift_y = 8 * sh
     camt = f"translate({540 + drift_x:.1f},{960 + drift_y:.1f}) scale({z:.4f}) translate({-cx:.1f},{-cy:.1f})"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
             f'<rect width="{W}" height="{H}" fill="#1847A7"/><g transform="{camt}">{world}</g>{ui}{caption(t)}</svg>')
