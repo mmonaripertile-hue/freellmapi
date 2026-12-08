@@ -152,9 +152,8 @@ MOVES = [
     (0.00, 0, (214, 224, 10.5), None),
     (0.00, 1.4, (212, 220, 8.6), ease_io),
     (1.56, 0.42, (200, 214, 5.6), anticip),      # puxa para o rosto: triângulo
-    (2.90, 0, WIDE, None),                         # corte: palco
-    (8.95, 0.5, (200, 440, 1.6), out_back),        # "bora" aproxima
-    (9.62, 0.55, FACE, anticip),                   # mergulha no rosto
+    (3.06, 6.4, (200, 345, 1.9), ease_io),         # 1ª CTA: zoom-out lento e contínuo (mesma cena)
+    (9.62, 0.6, FACE, ease_io),                    # volta suave para o rosto
     (13.5, 1.6, (200, 214, 6.5), ease_io),
     (15.62, 0.45, (205, 222, 7.2), out_back),       # veias perto do nariz
     (18.0, 0.5, (200, 194, 6.6), out_back),        # olhos
@@ -191,28 +190,24 @@ def precompute_camera():
                 st = list(tgt)
             else:
                 p = (t - t0) / d
-                st = [lerp(a, b, ez(p)) for a, b in zip(starts[k], tgt)] if p < 1 else list(tgt)
+                e = ez(p)
+                if p < 1:
+                    st = [lerp(starts[k][0], tgt[0], e), lerp(starts[k][1], tgt[1], e),
+                          starts[k][2] * (tgt[2] / starts[k][2]) ** e]
+                else:
+                    st = list(tgt)
         cams.append(st)
     return cams
 
 
-PUNCH = [0.0, 1.62, 9.12, 14.58, 21.74, 23.1, 30.64, 31.96, 37.26, 46.56, 55.98, 60.36]
-SHAKE = [(0.0, 10), (23.1, 8), (30.64, 9), (37.26, 22), (46.62, 12), (60.36, 6)]
+PUNCH = [14.58, 21.74, 23.1, 30.64, 31.96, 37.26, 46.56, 55.98, 60.36]
 
 
 def camera(n, cams):
     t = n / FPS
     cx, cy, z = cams[n]
-    z *= 1 + 0.012 * math.sin(t * 0.9) + sum(0.05 * kick(t, p) for p in PUNCH)
-    cx += 3 * math.sin(t * 0.53) / z * 2
-    cy += 2 * math.sin(t * 0.71) / z * 2
-    ox = oy = 0.0
-    for t0, a in SHAKE:
-        if 0 <= t - t0 < 0.45:
-            dec = math.exp(-(t - t0) * 9)
-            ox += a * dec * math.sin((t - t0) * 95)
-            oy += a * dec * math.cos((t - t0) * 77)
-    return cx, cy, z, ox, oy
+    z *= 1 + sum(0.03 * math.sin(math.pi * (t - p) / 0.4) ** 2 for p in PUNCH if 0 <= t - p < 0.4)
+    return cx, cy, z, 0.0, 0.0
 
 
 # ======================= TIA (pelo código da skill) =======================
@@ -272,8 +267,8 @@ def ramp(t, t0, t1, din=0.3, dout=0.35, fn=out_back):
 
 def talk_front(t):
     s = slow_at(t)
-    return dict(ombro_e=12 + 5 * math.sin(t * 2.3) + 10 * s, cotovelo_e=25 + 28 * math.sin(t * 1.7 + 0.5) * (0.4 + s),
-                ombro_d=12 + 5 * math.sin(t * 2.0 + 1.3) + 12 * s, cotovelo_d=30 + 30 * math.sin(t * 1.9 + 2) * (0.4 + s),
+    return dict(ombro_e=11 + 1.5 * math.sin(t * 0.8) + 3 * s, cotovelo_e=22 + 6 * math.sin(t * 0.7 + 0.5) * (0.5 + s),
+                ombro_d=11 + 1.5 * math.sin(t * 0.75 + 1.3) + 3 * s, cotovelo_d=24 + 6 * math.sin(t * 0.65 + 2) * (0.5 + s),
                 perna_e=3, perna_d=3)
 
 
@@ -287,33 +282,8 @@ def tia_state(t):
     """devolve (vista, pose, expr, tx, ty, escala_x) ou None"""
     ab = boca_ab(t)
     expr = "satisfeita" if blink(t) else "feliz"
-    if t < 2.9 or 9.6 <= t < 35.05 or 45.8 <= t < 52.1:
+    if t < 35.05 or 45.8 <= t < 52.1:
         return "frente", talk_front(t), expr, 0, 0, 1, ab
-    if 2.9 <= t < 9.6:
-        # entra andando de lado, falando (boca de perfil), vira de frente em "já segue"
-        TURN = 5.12
-        if t < TURN + 0.1:
-            T = 0.9
-            walk_end = 4.75
-            u = clamp((t - 2.95) / (walk_end - 2.95))
-            x = lerp(-620, 0, ease_out(u) * 0.35 + u * 0.65)
-            amp = 1 - ease_io((t - (walk_end - 0.35)) / 0.45) if t > walk_end - 0.35 else 1.0
-            ph = 2 * math.pi * (t - 2.95) / T
-            th = 24 * amp * math.sin(ph)
-            pose = dict(tronco=5, coxa_f=th, coxa_t=-th,
-                        joelho_f=-6 - 40 * amp * max(0, math.cos(ph)) ** 1.5,
-                        joelho_t=-6 - 40 * amp * max(0, -math.cos(ph)) ** 1.5,
-                        ombro_f=-20 * amp * math.sin(ph), cotovelo_f=40 + 15 * amp * max(0, -math.sin(ph)),
-                        ombro_t=20 * amp * math.sin(ph), cotovelo_t=40 + 15 * amp * max(0, math.sin(ph)))
-            ty = 325 * (1 - math.cos(math.radians(abs(th)))) * 0.6
-            sx = 1.0 if t < TURN else 1 - ease_io((t - TURN) / 0.1) * 0.92
-            return "lado", pose, "falando", x, ty, sx, ab
-        p = talk_front(t)
-        p = mix_pose(p, ACENO, ramp(t, 5.3, 6.4))
-        p = mix_pose(p, APONTA, ramp(t, 6.55, 7.9, 0.3))
-        p = mix_pose(p, BICEPS, ramp(t, 9.0, 9.55, 0.28, 0.2))
-        sx = 0.08 + 0.92 * out_back((t - TURN - 0.1) / 0.22)
-        return "frente", p, expr, 0, 0, sx, ab
     if 35.05 <= t < 38.0:
         p = mix_pose(talk_front(t), SUSTO, ramp(t, 36.9, 38.5, 0.25))
         return "frente", p, expr, 0, 0, 1, ab
@@ -330,13 +300,8 @@ def tia_state(t):
 def tia_group(t, st):
     vista, pose, expr, tx, ty, sx, ab = st
     inner = tia_inner(vista, pose, expr, ab)
-    br = 1 + 0.007 * math.sin(2 * math.pi * t / 3.4)  # respiração
-    sway = 0.5 * math.sin(2 * math.pi * t / 4.3)
-    nod = 0
-    if vista == "frente":
-        nod = 1.3 * math.sin(t * 1.8) * (0.3 + slow_at(t)) + 1.2 * (env_at(t) - 0.3) * (1 if boca_ab(t) is not None else 0)
-    return (f'<g transform="translate({tx:.1f},{ty:.1f}) translate(200,850) scale({sx:.3f},{br:.4f}) rotate({sway:.2f}) translate(-200,-850)">'
-            f'<g transform="rotate({nod:.2f},200,300)">{inner}</g></g>')
+    # Tia firme: sem respiração, balanço ou aceno de cabeça (só boca, piscadas e gestos lentos)
+    return f'<g transform="translate({tx:.1f},{ty:.1f}) translate(200,850) scale({sx:.3f},1) translate(-200,-850)">{inner}</g>'
 
 
 def HW(lx, ly):
@@ -525,7 +490,7 @@ def tontura(t, t0, t1):
 def mundo_overlays(t):
     o = []
     # ---- gancho: espinha + mão espremendo + triângulo piscando
-    if t < 2.9:
+    if t < 9.62:
         sq = 0
         for t0 in (0.34, 0.62, 0.9):
             sq = max(sq, math.exp(-12 * max(0, t - t0)) * (1 if t >= t0 else 0))
@@ -536,7 +501,7 @@ def mundo_overlays(t):
         alvo = (PIMPLE[0] + 24 - 6 * sq, PIMPLE[1] + 20 - 6 * sq)
         if t < 1.5:
             o.append(braco_mundo(base, alvo))
-        else:
+        elif t < 1.82:
             q = ease_io((t - 1.5) / 0.3)
             o.append(braco_mundo((base[0] + 80 * q, base[1] + 120 * q), (alvo[0] + 80 * q, alvo[1] + 120 * q)))
         if t >= 1.6:
@@ -977,7 +942,6 @@ def frame_svg(n, cams):
     o.append(caveira(t, 14.6, 15.55, 820, 760))
     o.append(splat(t, 23.1, "SPLOT!", 760, 1130))
     o.append(splat(t, 46.62, "PÁ!", 300, 1100, "#FFFFFF", "#E8263A", 8, 96))
-    o.append(splat(t, 9.12, "BORA!", 540, 520, "#FFC83B", "#0A1C54", -6, 80) if t < 9.6 else "")
     if 37.26 <= t < 38.0:
         o.append(pill(540, 470, "PODE SER FATAL", "#E8263A", 52, s=pop(t, 37.26, 0.25), rot=-4))
     if 55.98 <= t < 57.7:
@@ -985,12 +949,11 @@ def frame_svg(n, cams):
         o.append(f'<g transform="translate(540,480) scale({s:.3f})">{pill(36, 0, "EMERGÊNCIA", "#E8263A", 50, pad=40)}'
                  f'<g transform="translate(-200,0)"><rect x="-44" y="-44" width="88" height="88" rx="20" fill="#FFFFFF" stroke="#E8263A" stroke-width="6"/>'
                  f'<path d="M-12,-30 L12,-30 L12,-12 L30,-12 L30,12 L12,12 L12,30 L-12,30 L-12,12 L-30,12 L-30,-12 L-12,-12 Z" fill="#E8263A"/></g></g>')
-    o.append(seguir_card(t, 5.46, 6.0, 330, 8.4))
     o.append(seguir_card(t, 58.2, 60.36, 330))
     o.append(faixa_cta(t))
     o.append(confete(t, 60.4))
     # flash branco nos cortes fortes
-    for tf in (0.0, 2.9, 9.95, 35.05, 38.0, 42.44, 45.8, 57.7):
+    for tf in (0.0, 35.05, 38.0, 42.44, 45.8, 57.7):
         if 0 <= t - tf < 0.12:
             o.append(f'<rect width="{W}" height="{H}" fill="#FFFFFF" opacity="{0.45 * (1 - (t - tf) / 0.12):.2f}"/>')
     o.append(legenda(t))
@@ -1143,120 +1106,232 @@ def sweep(f0, f1, d, shape="sin"):
     return np.sin(ph) if shape == "sin" else np.sign(np.sin(ph)) * 0.6
 
 
+def pan(y, p=0.0):
+    """pan de potência constante; p pode ser número ou vetor (-1 esq ... +1 dir)"""
+    a = (np.clip(p, -1, 1) + 1) * np.pi / 4
+    return np.stack([y * np.cos(a), y * np.sin(a)], 1)
+
+
+def svf(x, fc, q=0.6):
+    """filtro passa-banda de estado variável com corte variando amostra a amostra"""
+    fc = np.broadcast_to(np.asarray(fc, float), x.shape)
+    g = 2 * np.sin(np.pi * np.minimum(fc, SR / 6) / SR)
+    y = np.empty_like(x)
+    lo = bd = 0.0
+    for i in range(len(x)):
+        hi = x[i] - lo - q * bd
+        bd += g[i] * hi
+        lo += g[i] * bd
+        y[i] = bd
+    return y
+
+
+def env_ad(n, a, d_rate):
+    t = np.arange(n) / SR
+    e = np.exp(-t * d_rate)
+    na = max(1, int(a * SR))
+    e[:na] *= np.linspace(0, 1, na)
+    return e
+
+
+def place(out, y, at):
+    s = int(at * SR)
+    e = min(len(out), s + len(y))
+    if e > s:
+        out[s:e] += y[:e - s]
+
+
+def saw(f, t, nh=10):
+    return sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, nh + 1))
+
+
 def fx(name):
-    if name == "pop":
-        return sweep(300, 900, 0.07) * np.exp(-tt(0.07) * 40)
-    if name == "whoosh":
-        d = 0.45
-        n = noise(d)
-        out = np.zeros_like(n)
-        for i, seg in enumerate(np.array_split(np.arange(len(n)), 12)):
-            fc = 400 + 3500 * math.sin(math.pi * (i + 0.5) / 12)
-            out[seg] = bp(n, fc * 0.7, fc * 1.3)[seg]
-        return out * np.sin(np.pi * tt(d) / d) ** 1.5 * 1.6
-    if name == "ding":
-        t = tt(0.9)
-        return sum(a * np.sin(2 * np.pi * 1320 * r * t) * np.exp(-t * dcy) for a, r, dcy in ((1, 1, 4), (0.5, 2.76, 7), (0.25, 5.4, 11)))
-    if name == "buzz":
-        y = sweep(140, 120, 0.35, "sq")
-        return lp(y, 1800) * adsr(len(y), 0.005, 0.05)
-    if name == "click":
-        return hp(noise(0.02), 2000) * np.exp(-tt(0.02) * 300)
-    if name == "squish":
-        y = lp(noise(0.25), 1200) * np.exp(-tt(0.25) * 12) + 0.6 * sweep(500, 120, 0.25) * np.exp(-tt(0.25) * 10)
-        return y
-    if name == "splat":
-        return lp(noise(0.3), 2500) * np.exp(-tt(0.3) * 14) * 1.2 + 0.7 * sweep(260, 60, 0.3) * np.exp(-tt(0.3) * 9)
-    if name == "boing":
-        t = tt(0.6)
-        f = 180 + 260 * (1 - np.exp(-t * 6)) + 40 * np.sin(2 * np.pi * 14 * t) * np.exp(-t * 3)
-        return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 4)
-    if name == "thud":
-        return sweep(90, 40, 0.35) * np.exp(-tt(0.35) * 10) * 1.4 + lp(noise(0.35), 300) * np.exp(-tt(0.35) * 20) * 0.6
-    if name == "dundun":  # "tchan tchan tchaaan" cômico
-        out = np.zeros(int(1.4 * SR))
-        for st, d, ms in ((0, 0.22, (50, 53, 57)), (0.27, 0.22, (49, 52, 56)), (0.54, 0.85, (48, 51, 55))):
-            t = tt(d)
-            y = sum(np.sign(np.sin(2 * np.pi * hz(m) * t)) * 0.3 + np.sin(2 * np.pi * hz(m) * t) for m in ms)
-            y = lp(y, 1400) * adsr(len(t), 0.01, 0.12) * (1 + 0.15 * np.sin(2 * np.pi * 6 * t))
+    """efeitos sintetizados; devolve (n,2) estéreo"""
+    r = _rng
+    if name == "pop":  # bolha estourando: transiente + corpo que sobe de tom
+        t = tt(0.1)
+        f = 420 + 1000 * (1 - np.exp(-t * 90))
+        body = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_ad(len(t), 0.001, 48)
+        tr = np.zeros(len(t))
+        tr[:200] = hp(noise(200 / SR), 2500) * np.linspace(1, 0, 200) * 0.35
+        return pan(body + tr, r.uniform(-0.25, 0.25))
+    if name in ("whoosh", "swish"):
+        d = 0.55 if name == "whoosh" else 0.24
+        n = int(d * SR)
+        x = np.linspace(0, 1, n)
+        src = lp(noise(d), 9000)
+        shape = np.sin(np.pi * x ** 0.8) ** 2
+        fc = (350 + 4200 * shape) if name == "whoosh" else (1500 + 6000 * shape)
+        y = svf(src, fc, 0.45) * shape * 2.2 + svf(src, fc * 2.1, 0.9) * shape * 0.5
+        side = r.choice([-1, 1])
+        return pan(y, side * (x * 1.4 - 0.7))
+    if name == "zoomout":  # ar suave que "abre" junto com o zoom-out
+        d = 3.0
+        n = int(d * SR)
+        x = np.linspace(0, 1, n)
+        y = svf(lp(noise(d), 7000), 2600 * (1 - x) ** 1.5 + 450, 0.7) * np.sin(np.pi * x) ** 1.6
+        t = tt(d)
+        sh = sum(np.sin(2 * np.pi * hz(m) * t + k) for k, m in enumerate((74, 81, 86))) * 0.05 * np.sin(np.pi * x) ** 2
+        st = np.stack([y + sh, np.roll(y, 480) + np.roll(sh, 240)], 1)
+        return st
+    if name in ("ding", "sparkle"):
+        out = np.zeros((int(1.6 * SR), 2))
+        notes = [(0, 91)] if name == "ding" else [(k * 0.055, m) for k, m in enumerate((93, 96, 98, 100, 103))]
+        for k, (st, m) in enumerate(notes):
+            t = tt(1.3)
+            f0 = hz(m)
+            y = sum(a * np.sin(2 * np.pi * f0 * rr * t) * np.exp(-t * dd) for rr, a, dd in
+                    ((1, 1, 2.6), (2.0, 0.45, 4), (2.76, 0.35, 6), (4.07, 0.2, 9), (5.4, 0.12, 12)))
+            y[:96] *= np.linspace(0, 1, 96)
+            y2 = sum(a * np.sin(2 * np.pi * f0 * 1.003 * rr * t) * np.exp(-t * dd) for rr, a, dd in ((1, 1, 2.6), (2.76, 0.3, 6)))
+            p = 0 if name == "ding" else (-0.6 + 1.2 * k / 4)
             s = int(st * SR)
-            out[s:s + len(y)] += y
+            out[s:s + len(y)] += pan(0.8 * y + 0.2 * y2, p)
         return out
-    if name == "blip":
-        return sweep(600, 1400, 0.06) * np.exp(-tt(0.06) * 30)
-    if name == "wobble":
-        t = tt(0.9)
-        f = 420 + 60 * np.sin(2 * np.pi * 7 * t) - 120 * t
-        return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 2.5) * 0.8
-    if name == "smack":
-        return hp(noise(0.12), 1200) * np.exp(-tt(0.12) * 45) * 1.5 + sweep(220, 90, 0.12) * np.exp(-tt(0.12) * 30)
+    if name == "click":  # aperta e solta o botão
+        out = np.zeros(int(0.15 * SR))
+        for at, g in ((0, 1.0), (0.07, 0.55)):
+            t = tt(0.012)
+            c = (bp(noise(0.012), 1800, 6500) * 0.7 + np.sin(2 * np.pi * 2400 * t) * 0.5) * np.exp(-t * 420) * g
+            place(out, c, at)
+        return pan(out, 0.15)
+    if name == "squish":  # espremer: molhado e borrachudo
+        d = 0.32
+        t = tt(d)
+        x = t / d
+        wet = svf(lp(noise(d), 2500), 700 - 420 * x + 120 * np.sin(2 * np.pi * 18 * t), 1.2) * 2.2
+        f = 330 - 180 * x + 25 * np.sin(2 * np.pi * 22 * t)
+        tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.6
+        return pan((wet + tone) * env_ad(len(t), 0.006, 9), r.uniform(-0.2, 0.2))
+    if name == "splat":
+        out = np.zeros(int(0.7 * SR))
+        d = 0.35
+        t = tt(d)
+        place(out, svf(noise(d), 3200 * np.exp(-t * 9) + 300, 0.8) * env_ad(len(t), 0.002, 11) * 2.5, 0)
+        place(out, sweep(140, 45, d) * env_ad(len(t), 0.002, 10), 0)
+        st = np.stack([out, out], 1)
+        for k in range(5):  # gotinhas
+            dt = tt(0.05)
+            g = np.sin(2 * np.pi * np.cumsum(r.uniform(700, 1100) + 2500 * dt) / SR) * np.exp(-dt * 70) * 0.35
+            s = int(r.uniform(0.09, 0.4) * SR)
+            st[s:s + len(g)] += pan(g, r.uniform(-0.8, 0.8))
+        return st
+    if name == "boing":  # mola
+        t = tt(0.8)
+        f = 175 * (1 + 0.55 * np.exp(-t * 2.8) * np.sin(2 * np.pi * 10.5 * t)) + 60 * (1 - np.exp(-t * 5))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        y = (np.sin(ph) + 0.3 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)) * env_ad(len(t), 0.003, 3.6)
+        return pan(y, 0)
+    if name == "thud":
+        t = tt(0.5)
+        y = sweep(85, 38, 0.5) * env_ad(len(t), 0.002, 8) * 1.4 + lp(noise(0.5), 400) * env_ad(len(t), 0.001, 22) * 0.7
+        return pan(y, 0)
+    if name == "dundun":  # "tchan tchan tchaaan" de metais + tímpano
+        out = np.zeros(int(1.9 * SR))
+        for st, d, ms in ((0, 0.2, (50, 57, 62)), (0.26, 0.2, (49, 56, 61)), (0.52, 1.2, (48, 55, 60))):
+            t = tt(d)
+            vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * (t > 0.25)
+            y = sum(saw(hz(m) * vib, t, 8) for m in ms)
+            bright = lp(y, 2600) * np.exp(-t * 6)
+            dark = lp(y, 900)
+            y = (bright + dark) * adsr(len(t), 0.012, min(0.15, d * 0.4))
+            place(out, y * 0.5, st)
+            tim = sweep(hz(ms[0] - 12) * 1.3, hz(ms[0] - 12), 0.5) * np.exp(-tt(0.5) * 5)
+            place(out, tim * 0.7, st)
+        return np.stack([out, np.roll(out, 350)], 1)
+    if name == "blip":  # bactéria fofinha
+        t = tt(0.08)
+        k = r.uniform(0.85, 1.3)
+        f = (480 + 900 * (t / 0.08)) * k
+        return pan(np.sin(2 * np.pi * np.cumsum(f) / SR) * env_ad(len(t), 0.003, 40), r.uniform(-0.5, 0.5))
+    if name == "wobble":  # tontura
+        t = tt(1.1)
+        f = 560 - 220 * t / 1.1 + 45 * np.sin(2 * np.pi * 7 * t)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.6 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR)
+        y *= np.sin(np.pi * t / 1.1) ** 0.7
+        return pan(y, np.sin(2 * np.pi * 1.6 * t) * 0.6)
+    if name == "smack":  # tapa
+        t = tt(0.18)
+        y = hp(noise(0.18), 1500) * env_ad(len(t), 0.0005, 55) * 1.6 + bp(noise(0.18), 150, 500) * env_ad(len(t), 0.001, 30) * 1.2
+        return pan(y, -0.2)
+    if name == "buzz":  # "nã-não": dois toques graves
+        out = np.zeros(int(0.42 * SR))
+        for at, f in ((0, 196), (0.2, 165)):
+            t = tt(0.16)
+            y = lp(np.sign(np.sin(2 * np.pi * f * t)) * 0.6 + saw(f, t, 6) * 0.4, 1600) * adsr(len(t), 0.006, 0.05)
+            place(out, y, at)
+        return pan(out, 0)
     if name == "alerta":
         out = np.zeros(int(0.5 * SR))
-        for k, f in enumerate((880, 660)):
-            y = np.sign(np.sin(2 * np.pi * f * tt(0.18))) * 0.5
-            y = lp(y, 3000) * adsr(len(y), 0.005, 0.03)
-            s = int(k * 0.22 * SR)
-            out[s:s + len(y)] += y
-        return out
-    if name == "flip":
-        n = bp(noise(0.25), 1500, 6000) * np.sin(np.pi * tt(0.25) / 0.25) ** 2
-        return n * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 25 * tt(0.25))))
-    if name == "plop":
-        return sweep(700, 220, 0.1) * np.exp(-tt(0.1) * 25)
-    if name == "confete":
-        out = lp(noise(0.08), 4000) * np.exp(-tt(0.08) * 30) * 1.4
-        out = np.concatenate([out, np.zeros(int(0.6 * SR))])
-        for k in range(14):
-            s = int(_rng.uniform(0.05, 0.6) * SR)
-            c = hp(noise(0.015), 3000) * np.exp(-tt(0.015) * 200) * 0.5
-            out[s:s + len(c)] += c
+        for at, f in ((0, 988), (0.2, 740)):
+            t = tt(0.17)
+            tri = 2 / np.pi * np.arcsin(np.sin(2 * np.pi * f * t))
+            place(out, tri * adsr(len(t), 0.01, 0.05), at)
+        return pan(out, 0)
+    if name == "flip":  # virada de página
+        out = np.zeros(int(0.4 * SR))
+        for k, at in enumerate((0, 0.05, 0.09, 0.12, 0.14)):
+            d = 0.05
+            t = tt(d)
+            place(out, bp(noise(d), 2000, 7500) * np.sin(np.pi * t / d) * (0.6 + 0.1 * k), at)
+        place(out, lp(noise(0.08), 500) * np.exp(-tt(0.08) * 40) * 0.6, 0.17)
+        return pan(out, np.linspace(-0.5, 0.5, len(out)))
+    if name == "plop":  # gota / adesivo grudando
+        t = tt(0.12)
+        f = 260 + 1100 * (1 - np.exp(-t * 60))
+        return pan(np.sin(2 * np.pi * np.cumsum(f) / SR) * env_ad(len(t), 0.001, 32), r.uniform(-0.4, 0.4))
+    if name == "confete":  # lança-confete
+        out = np.zeros((int(1.0 * SR), 2))
+        t = tt(0.12)
+        b = (lp(noise(0.12), 5000) * 1.2 + sweep(160, 60, 0.12)) * env_ad(len(t), 0.001, 30)
+        out[:len(b)] += pan(b, 0)
+        for k in range(22):
+            c = hp(noise(0.012), 3000) * np.exp(-tt(0.012) * 250) * r.uniform(0.2, 0.5)
+            s = int(r.uniform(0.08, 0.9) * SR)
+            out[s:s + len(c)] += pan(c, r.uniform(-1, 1))
         return out
     if name == "fanfarra":
-        out = np.zeros(int(1.2 * SR))
-        for st, d, m in ((0, 0.12, 74), (0.13, 0.12, 78), (0.26, 0.12, 81), (0.39, 0.7, 86)):
+        out = np.zeros(int(1.4 * SR))
+        for st, d, m in ((0, 0.11, 74), (0.12, 0.11, 78), (0.24, 0.11, 81), (0.36, 0.85, 86)):
             t = tt(d)
-            y = sum(np.sin(2 * np.pi * hz(m) * (h + 1) * t) * (0.7 ** h) for h in range(5))
-            y = y * adsr(len(t), 0.01, 0.08)
-            s = int(st * SR)
-            out[s:s + len(y)] += y
-        return lp(out, 5000) * 0.6
+            vib = 1 + 0.005 * np.sin(2 * np.pi * 5.5 * t) * (t > 0.2)
+            y = lp(saw(hz(m) * vib, t, 9), 3200) * adsr(len(t), 0.012, 0.1)
+            place(out, y, st)
+            if d > 0.5:
+                place(out, lp(saw(hz(m - 9), t, 9), 2500) * adsr(len(t), 0.02, 0.2) * 0.6, st)
+        return np.stack([out, np.roll(out, 300)], 1)
     if name == "impacto":
-        return sweep(120, 35, 0.6) * np.exp(-tt(0.6) * 6) * 1.5 + lp(noise(0.6), 900) * np.exp(-tt(0.6) * 9)
-    if name == "swish":
-        return sweep(900, 2600, 0.14) * np.exp(-tt(0.14) * 18) * 0.5 + bp(noise(0.14), 2000, 7000) * np.exp(-tt(0.14) * 20)
-    if name == "sparkle":
-        out = np.zeros(int(0.6 * SR))
-        for k, m in enumerate((88, 91, 95, 100)):
-            y = np.sin(2 * np.pi * hz(m) * tt(0.3)) * np.exp(-tt(0.3) * 14)
-            s = int(k * 0.06 * SR)
-            out[s:s + len(y)] += y
-        return out * 0.6
+        t = tt(1.0)
+        y = sweep(110, 30, 1.0) * env_ad(len(t), 0.002, 4.5) * 1.5 + lp(noise(1.0), 700) * env_ad(len(t), 0.001, 8)
+        return np.stack([y, np.roll(y, 240)], 1)
     if name == "sizzle":
-        return bp(noise(1.2), 3000, 9000) * adsr(int(1.2 * SR), 0.2, 0.5) * 0.4
+        d = 1.2
+        t = tt(d)
+        y = bp(noise(d), 2500, 8500) * adsr(len(t), 0.25, 0.5) * (0.7 + 0.3 * np.abs(np.sin(2 * np.pi * 7 * t)))
+        return np.stack([y, np.roll(y, 600)], 1)
     raise KeyError(name)
 
 
 # (tempo, efeito, dB relativo ao nível de efeitos)
 SFX = [
-    (0.0, "impacto", 2), (0.0, "whoosh", -4), (0.34, "squish", 0), (0.62, "squish", -3), (0.9, "squish", -4),
-    (1.55, "whoosh", -2), (1.7, "alerta", -3), (2.9, "swish", -2), (3.0, "pop", -6),
-    (5.12, "swish", 0), (5.46, "pop", 0), (6.0, "click", 2), (6.05, "ding", -6), (8.95, "whoosh", -4),
-    (9.12, "boing", -2), (9.2, "sparkle", -3), (9.6, "whoosh", 0),
-    (wt(32), "pop", -2), (wt(35), "pop", -2), (wt(36), "pop", -2), (13.2, "swish", -5),
-    (14.58, "dundun", 0), (15.62, "whoosh", -4), (15.95, "pop", -2), (18.0, "whoosh", -5), (18.4, "blip", -4),
-    (19.9, "whoosh", -2), (20.6, "pop", -2), (21.74, "boing", -6), (21.74, "pop", -2),
-    (22.55, "swish", -3), (22.75, "squish", 0), (23.1, "splat", 2), (23.4, "squish", -3),
-    *[(25.75 + k * 0.22, "blip", -6) for k in range(6)], (25.75, "pop", -3), (27.44, "pop", -2),
-    *[(28.6 + k * 0.2, "blip", -8) for k in range(6)], (28.55, "pop", -3),
-    (30.64, "thud", 1), (30.7, "pop", -4), (31.96, "boing", -1), (32.0, "pop", -4), (33.6, "wobble", -2),
-    (35.05, "impacto", -3), (37.0, "swish", -4), (37.26, "dundun", -1), (38.0, "flip", 0), (38.1, "pop", -8),
-    (38.48, "pop", -2), (38.9, "buzz", -6), *[(40.25 + j * 0.11, "plop", -6) for j in range(8)], (40.22, "pop", -4),
-    (42.44, "flip", 0), (42.5, "sparkle", -2), (43.9, "pop", -3), (45.06, "ding", -2), (45.8, "swish", -2),
-    (46.0, "swish", -4), (46.62, "smack", 3), (46.98, "buzz", -3), (48.7, "whoosh", -4), (49.36, "swish", -2),
-    (49.5, "sizzle", -8), (50.0, "ding", -3), (50.7, "plop", 0), (51.1, "ding", -3), (52.1, "swish", -3),
-    (53.25, "boing", -3), (53.3, "pop", -4), (54.9, "whoosh", -5), (55.0, "pop", -3), (55.4, "sizzle", -9),
-    (55.98, "alerta", -2), (57.7, "swish", -1), (57.75, "pop", -2), (58.2, "pop", -3), (60.36, "click", 3),
-    (60.4, "confete", 0), (60.45, "fanfarra", -3), (61.8, "sparkle", -2), (61.85, "boing", -6),
+    (0.0, "impacto", 1), (0.0, "whoosh", -5), (0.34, "squish", 0), (0.62, "squish", -3), (0.9, "squish", -4),
+    (1.55, "whoosh", -3), (1.7, "alerta", -5),
+    (3.0, "zoomout", -7), (9.55, "whoosh", -3),
+    (wt(32), "pop", -3), (wt(35), "pop", -3), (wt(36), "pop", -3), (13.2, "swish", -7),
+    (14.58, "dundun", -1), (15.62, "swish", -5), (15.95, "pop", -3), (18.0, "swish", -6), (18.4, "blip", -6),
+    (19.9, "whoosh", -4), (20.6, "pop", -3), (21.74, "boing", -7), (21.74, "pop", -3),
+    (22.55, "swish", -4), (22.75, "squish", 0), (23.1, "splat", 1), (23.4, "squish", -3),
+    *[(25.75 + k * 0.22, "blip", -7) for k in range(6)], (25.75, "pop", -4), (27.44, "pop", -3),
+    *[(28.6 + k * 0.2, "blip", -9) for k in range(6)], (28.55, "pop", -4),
+    (30.64, "thud", 0), (30.7, "pop", -5), (31.96, "boing", -2), (32.0, "pop", -5), (33.6, "wobble", -4),
+    (35.05, "impacto", -4), (37.0, "swish", -6), (37.26, "dundun", -2), (38.0, "flip", -1), (38.1, "pop", -9),
+    (38.48, "pop", -3), (38.9, "buzz", -6), *[(40.25 + j * 0.11, "plop", -7) for j in range(8)], (40.22, "pop", -5),
+    (42.44, "flip", -1), (42.5, "sparkle", -4), (43.9, "pop", -4), (45.06, "ding", -4), (45.8, "swish", -4),
+    (46.0, "swish", -5), (46.62, "smack", 2), (46.98, "buzz", -4), (48.7, "swish", -5), (49.36, "swish", -3),
+    (49.5, "sizzle", -10), (50.0, "ding", -5), (50.7, "plop", -1), (51.1, "ding", -5), (52.1, "swish", -4),
+    (53.25, "boing", -4), (53.3, "pop", -5), (54.9, "swish", -6), (55.0, "pop", -4), (55.4, "sizzle", -11),
+    (55.98, "alerta", -3), (57.7, "swish", -2), (57.75, "pop", -3), (58.2, "pop", -4), (60.36, "click", 2),
+    (60.4, "confete", -1), (60.45, "fanfarra", -4), (61.8, "sparkle", -4), (61.85, "boing", -8),
 ]
 
 
@@ -1264,16 +1339,22 @@ def rms_db(x):
     return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
 
 
+def sala_ir(d=0.9):
+    """resposta de sala curta e escura (cola os efeitos no mesmo espaço)"""
+    t = tt(d)
+    return np.stack([lp(noise(d), 5000) * np.exp(-t * 7), lp(noise(d), 5000) * np.exp(-t * 7)], 1) * 0.04
+
+
 def mix_audio(path):
+    from scipy.signal import fftconvolve
     n = int(END * SR)
     v = np.zeros(n)
     v[:min(n, len(voz))] = voz[:n]
-    act = np.abs(v) > 0
     vi = np.array([np.sqrt(np.mean(v[i:i + 4800] ** 2)) for i in range(0, n - 4800, 4800)])
     v_db = 20 * np.log10(np.mean(vi[vi > np.percentile(vi, 40)]) + 1e-12)  # nível da voz falando
     mus = musica(END)
     mus *= 10 ** ((v_db - 14 - rms_db(mus)) / 20)  # música 14 dB abaixo da voz, do começo ao fim
-    fxbus = np.zeros(n)
+    fxbus = np.zeros((n, 2))
     for t0, name, g in SFX:
         y = fx(name)
         y = y / (np.max(np.abs(y)) + 1e-9)
@@ -1281,9 +1362,10 @@ def mix_audio(path):
         s = int(t0 * SR)
         e = min(n, s + len(y))
         fxbus[s:e] += y[:e - s]
-    L = v + mus[:n, 0] + fxbus * 0.95
-    R = v + mus[:n, 1] + fxbus * 1.0
-    out = np.stack([L, R], 1)
+    ir = sala_ir()
+    wet = np.stack([fftconvolve(fxbus[:, c], ir[:, c])[:n] for c in range(2)], 1)
+    fxbus = fxbus + wet * 0.9
+    out = v[:, None] + mus[:n] + fxbus
     out[-int(0.2 * SR):] *= np.linspace(1, 0, int(0.2 * SR))[:, None]
     out /= max(1.0, np.max(np.abs(out)) / 0.95)
     out.astype(np.float32).tofile(path)
