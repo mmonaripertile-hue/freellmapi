@@ -1296,10 +1296,10 @@ if __name__ == "__main__":
     mix_audio(tmp)
     # loudnorm em 2 passadas: −14 LUFS, pico −1 dBTP
     meas = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", tmp,
-                           "-af", "loudnorm=I=-14:TP=-1.0:LRA=4:print_format=json", "-f", "null", "-"],
+                           "-af", "loudnorm=I=-14:TP=-1.5:LRA=4:print_format=json", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     js = json.loads(meas[meas.rindex("{"):meas.rindex("}") + 1])
-    ln = (f"loudnorm=I=-14:TP=-1.0:LRA=4:linear=true:measured_I={js['input_i']}:measured_TP={js['input_tp']}:"
+    ln = (f"loudnorm=I=-14:TP=-1.5:LRA=4:linear=true:measured_I={js['input_i']}:measured_TP={js['input_tp']}:"
           f"measured_LRA={js['input_lra']}:measured_thresh={js['input_thresh']}:offset={js['target_offset']}")
     _CAMS = precompute_camera()
     only = os.environ.get("FRAMES")  # ex.: FRAMES=0,300,900 -> só PNGs de teste
