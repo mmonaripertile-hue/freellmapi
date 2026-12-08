@@ -310,8 +310,8 @@ def HW(lx, ly):
 
 
 # ======================= OVERLAYS NO MUNDO (rosto) =======================
-PIMPLE = HW(13, 25)
-APEX, CL, CR = HW(0, 0), HW(-28, 46), HW(28, 46)
+PIMPLE = HW(6, 23)
+APEX, CL, CR = HW(0, 9), HW(-16, 43), HW(16, 43)
 
 
 def catmull(pts, n=14):
@@ -327,9 +327,9 @@ def catmull(pts, n=14):
     return out
 
 
-VEIA_D = catmull([CR, HW(15, 30), HW(9, 8), HW(12, -2), HW(24, -10), HW(14, -18), HW(0, -20)])
-VEIA_E = catmull([CL, HW(-15, 30), HW(-9, 8), HW(-12, -2), HW(-24, -10), HW(-14, -18), HW(0, -20)])
-BACT = catmull([PIMPLE, HW(11, 16), HW(9, 8), HW(12, -2), HW(24, -10), HW(14, -18), HW(0, -20)])
+VEIA_D = catmull([CR, HW(13, 28), HW(10, 12), HW(12, -2), HW(24, -10), HW(14, -18), HW(0, -20)])
+VEIA_E = catmull([CL, HW(-13, 28), HW(-10, 12), HW(-12, -2), HW(-24, -10), HW(-14, -18), HW(0, -20)])
+BACT = catmull([PIMPLE, HW(10, 16), HW(10, 8), HW(12, -2), HW(24, -10), HW(14, -18), HW(0, -20)])
 BACT_E = catmull([HW(0, -20), HW(-14, -18), HW(-24, -10), HW(-12, -2)])
 CAV = HW(0, -20)
 
@@ -1019,72 +1019,106 @@ def pluck(f, d=0.45, bright=1.0):
     return y * adsr(len(t), 0.002, 0.03)
 
 
+def ks(f, d, bright=0.6, decay=0.996, rng=None):
+    """corda dedilhada (Karplus-Strong) vetorizada via lfilter"""
+    n = int(d * SR)
+    N = max(2, int(SR / f))
+    rng = rng or np.random.default_rng()
+    exc = np.zeros(n)
+    burst = rng.uniform(-1, 1, N)
+    burst = lfilter([bright, 1 - bright], [1], burst)  # excitação mais macia
+    exc[:N] = burst
+    a = np.zeros(N + 2)
+    a[0] = 1
+    a[N] = -decay * 0.5
+    a[N + 1] = -decay * 0.5
+    y = lfilter([1], a, exc)
+    return y * adsr(n, 0.001, 0.04)
+
+
+def marimba(f, d=0.5):
+    t = tt(d)
+    y = np.sin(2 * np.pi * f * t) * np.exp(-t * 7) + 0.25 * np.sin(2 * np.pi * f * 3.93 * t) * np.exp(-t * 25) \
+        + 0.08 * np.sin(2 * np.pi * f * 9.2 * t) * np.exp(-t * 60)
+    return y * adsr(len(t), 0.002, 0.03)
+
+
 def musica(dur):
-    """Ré menor, 112 bpm, Dm-Bb-Gm-A (como a trilha do 3º vídeo): pluck saltitante, baixo, bumbo, shaker, pad."""
-    rng = np.random.default_rng(7)
-    L = np.zeros(int(dur * SR) + SR)
-    R = np.zeros_like(L)
+    """Ré menor, 112 bpm, Dm-Bb-Gm-A (como a trilha do 3º vídeo).
+    Violão dedilhado (Karplus-Strong) com swing e dinâmica humana, baixo quente, marimba de resposta,
+    bumbo macio, vassourinha, shaker em semicolcheias, pad discreto e sala para colar tudo."""
+    rng = np.random.default_rng(11)
+    n_tot = int(dur * SR) + 2 * SR
+    L = np.zeros(n_tot)
+    R = np.zeros(n_tot)
+
+    def add(y, at, gl=1.0, gr=1.0):
+        s = int(at * SR)
+        if s < 0:
+            return
+        e = min(n_tot, s + len(y))
+        if e > s:
+            L[s:e] += y[:e - s] * gl
+            R[s:e] += y[:e - s] * gr
+
     beat = 60 / 112
     chords = [(62, [62, 65, 69]), (58, [58, 62, 65]), (55, [55, 58, 62]), (57, [57, 61, 64])]
-    pat = [0, 2, 1, 2, 3, 2, 1, 2]
+    pats = [[0, 2, 1, 2, 3, 2, 1, 2], [0, 1, 2, 3, 2, 1, 2, 1]]
     bars = int(dur / (4 * beat)) + 2
     for b in range(bars):
         root, tri = chords[b % 4]
         t0 = b * 4 * beat
         notes = [tri[0] + 12, tri[1] + 12, tri[2] + 12, tri[0] + 24]
+        pat = pats[(b // 4) % 2]
         for k, p in enumerate(pat):
-            st = int((t0 + k * beat / 2 + (0.012 if k % 2 else 0)) * SR)  # leve swing
-            nt = pluck(hz(notes[p]), 0.38, 1.2) * (0.22 if k % 2 == 0 else 0.15)
-            e = min(len(L), st + len(nt)) - st
-            if e > 0:
-                L[st:st + e] += nt[:e] * 0.7
-                R[st:st + e] += nt[:e]
-        # contra-melodia de marimba a cada 2 compassos (bem discreta)
+            at = t0 + k * beat / 2 + (0.028 if k % 2 else 0) + rng.normal(0, 0.004)
+            vel = (0.9 if k % 4 == 0 else 0.7 if k % 2 == 0 else 0.55) * rng.uniform(0.88, 1.05)
+            y = ks(hz(notes[p]), 0.9, 0.55, 0.995, rng) * vel * 0.5
+            pn = -0.25 + 0.5 * (p / 3)
+            add(y, at, 1 - pn * 0.5, 1 + pn * 0.5)
+        # marimba responde no fim de cada 2 compassos
         if b % 2 == 1:
-            for k, m in enumerate([tri[2] + 12, tri[1] + 12, tri[0] + 12]):
-                st = int((t0 + 3 * beat + k * beat / 3) * SR)
-                nt = pluck(hz(m + 12), 0.3, 2.0) * 0.12
-                e = min(len(L), st + len(nt)) - st
-                if e > 0:
-                    L[st:st + e] += nt[:e]
-                    R[st:st + e] += nt[:e] * 0.6
-        # baixo
-        for pos, dd in ((0, 1.4), (2.5, 0.5), (3, 0.9)):
-            st = int((t0 + pos * beat) * SR)
+            for k, m in enumerate([tri[2] + 24, tri[1] + 24, tri[0] + 24]):
+                at = t0 + 3 * beat + k * beat / 2 + (0.028 if k % 2 else 0)
+                add(marimba(hz(m)) * 0.16 * rng.uniform(0.85, 1.0), at, 0.7, 1.0)
+        # baixo quente (seno + triângulo, filtrado)
+        for pos, dd, m in ((0, 1.3, root - 24), (1.5, 0.45, root - 24), (2, 0.9, root - 17), (3.5, 0.45, root - 24)):
             t = tt(dd * beat)
-            f = hz(root - 24)
-            y = (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)) * np.exp(-t * 2.5) * adsr(len(t), 0.004, 0.05) * 0.42
-            e = min(len(L), st + len(y)) - st
-            if e > 0:
-                L[st:st + e] += y[:e]
-                R[st:st + e] += y[:e]
-        # pad
-        st = int(t0 * SR)
-        t = tt(4 * beat)
-        y = sum(np.sin(2 * np.pi * hz(m) * t + 0.3 * np.sin(2 * np.pi * 0.4 * t)) for m in tri) * 0.03
-        y *= adsr(len(t), 0.3, 0.4)
-        e = min(len(L), st + len(y)) - st
-        L[st:st + e] += y[:e]
-        R[st:st + e] += np.roll(y, 300)[:e]
-        # bumbo 1 e 3, palminha 2 e 4, shaker em colcheias
+            f = hz(m)
+            y = np.sin(2 * np.pi * f * t) + 0.35 * (2 / np.pi) * np.arcsin(np.sin(2 * np.pi * f * t))
+            y = lp(y * np.exp(-t * 1.8) * adsr(len(t), 0.006, 0.06), 500) * 0.4 * rng.uniform(0.9, 1.0)
+            add(y, t0 + pos * beat)
+        # pad discreto (serras desafinadas, filtro fechado, ataque lento)
+        t = tt(4 * beat + 0.3)
+        y = sum(saw(hz(m) * dt, t, 6) for m in tri for dt in (0.997, 1.003)) * 0.012
+        y = lp(y, 900) * adsr(len(t), 0.5, 0.6)
+        add(y, t0, 1.0, 0.0)
+        add(np.roll(y, 420), t0, 0.0, 1.0)
+        # bateria leve
         for q in range(4):
-            st = int((t0 + q * beat) * SR)
+            at = t0 + q * beat
             if q in (0, 2):
-                t = tt(0.25)
-                y = np.sin(2 * np.pi * (45 * t + 60 * (1 - np.exp(-t * 30)) / 30)) * np.exp(-t * 14) * 0.55
+                t = tt(0.3)
+                y = np.sin(2 * np.pi * (52 * t + 70 * (1 - np.exp(-t * 35)) / 35)) * np.exp(-t * 11) * 0.5
+                y[:60] += hp(rng.standard_normal(60), 3000) * 0.05
+                add(y, at)
             else:
-                n = rng.standard_normal(int(0.12 * SR))
-                y = bp(n, 900, 2600) * np.exp(-tt(0.12) * 35) * 0.25
-            e = min(len(L), st + len(y)) - st
-            L[st:st + e] += y[:e]
-            R[st:st + e] += y[:e]
-            for h in (0, 1):
-                sh = int((t0 + q * beat + h * beat / 2) * SR)
-                n = hp(rng.standard_normal(int(0.05 * SR)), 6000) * np.exp(-tt(0.05) * 70) * (0.06 if h else 0.035)
-                e = min(len(L), sh + len(n)) - sh
-                L[sh:sh + e] += n[:e]
-                R[sh:sh + e] += n[:e] * 0.5
-    L, R = lp(L, 7000), lp(R, 7000)
+                t = tt(0.22)
+                y = bp(rng.standard_normal(len(t)), 1200, 5000) * np.exp(-t * 16) * 0.14 * rng.uniform(0.85, 1.0)
+                add(y, at + 0.005, 0.9, 1.0)
+            for h in range(4):
+                sh = at + h * beat / 4 + (0.012 if h % 2 else 0)
+                t = tt(0.06)
+                y = hp(rng.standard_normal(len(t)), 7000) * np.exp(-t * 60) * (0.05 if h == 2 else 0.028) * rng.uniform(0.7, 1.0)
+                add(y, sh, 1.0, 0.55)
+    # sala para a música (curta, escura) + acabamento
+    from scipy.signal import fftconvolve
+    ir_t = tt(1.4)
+    irL = lp(rng.standard_normal(len(ir_t)), 4500) * np.exp(-ir_t * 4.2) * 0.025
+    irR = lp(rng.standard_normal(len(ir_t)), 4500) * np.exp(-ir_t * 4.2) * 0.025
+    L = L + fftconvolve(L, irL)[:n_tot] * 0.8
+    R = R + fftconvolve(R, irR)[:n_tot] * 0.8
+    L, R = hp(lp(L, 8500), 40), hp(lp(R, 8500), 40)
     n = int(dur * SR)
     m = np.stack([L[:n], R[:n]], 1)
     m[-int(0.5 * SR):] *= np.linspace(1, 0, int(0.5 * SR))[:, None]
@@ -1353,7 +1387,17 @@ def mix_audio(path):
     vi = np.array([np.sqrt(np.mean(v[i:i + 4800] ** 2)) for i in range(0, n - 4800, 4800)])
     v_db = 20 * np.log10(np.mean(vi[vi > np.percentile(vi, 40)]) + 1e-12)  # nível da voz falando
     mus = musica(END)
-    mus *= 10 ** ((v_db - 14 - rms_db(mus)) / 20)  # música 14 dB abaixo da voz, do começo ao fim
+    mus *= 10 ** ((v_db - 17 - rms_db(mus)) / 20)  # música 17 dB abaixo da voz, do começo ao fim
+    # ducking suave: a música desce mais 2 dB enquanto a Tia fala (ataque 60 ms, soltura 350 ms)
+    act = np.repeat(voiced.astype(float), SR // 100)[:n]
+    act = np.pad(act, (0, max(0, n - len(act))))
+    duck = np.empty(n)
+    g, up, dn = 0.0, 1 - math.exp(-1 / (0.06 * SR)), 1 - math.exp(-1 / (0.35 * SR))
+    for i in range(0, n, 48):
+        tgt = act[i]
+        g += ((up if tgt > g else dn) * 48) * (tgt - g)
+        duck[i:i + 48] = g
+    mus *= (10 ** (-2 * duck / 20))[:, None]
     fxbus = np.zeros((n, 2))
     for t0, name, g in SFX:
         y = fx(name)
@@ -1369,7 +1413,7 @@ def mix_audio(path):
     out[-int(0.2 * SR):] *= np.linspace(1, 0, int(0.2 * SR))[:, None]
     out /= max(1.0, np.max(np.abs(out)) / 0.95)
     out.astype(np.float32).tofile(path)
-    print(f"voz {v_db:.1f} dBFS | música {rms_db(mus):.1f} dBFS (−14 dB) | efeitos {len(SFX)}")
+    print(f"voz {v_db:.1f} dBFS | música {rms_db(mus):.1f} dBFS (−17 dB, −2 dB sob a fala) | efeitos {len(SFX)}")
 
 
 # ======================= MAIN =======================
