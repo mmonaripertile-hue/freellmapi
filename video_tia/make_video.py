@@ -341,7 +341,7 @@ DEFS = ('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset=
 
 # ============================================================ v2: cópia plano a plano da referência
 OFF = 230           # desloca o quadro da referência para cima (legenda do estilo fica livre a 1398 px)
-SH = -165           # canela de trás apoiada no banco (aponta para cima)
+SH = -145           # canela de trás apoiada no banco (aponta para cima)
 C = tn.C
 
 
@@ -358,7 +358,7 @@ def perna_ok(x, y, coxa, joelho, atras=False):
              f'<ellipse cx="-14" cy="{L*0.22:.0f}" rx="7" ry="26" fill="{C["short_luz"]}"/>'
              f'<path d="M-6,-40 L22,{L*SA:.0f}" stroke="{C["faixa"]}" stroke-width="10"/>'
              f'<path d="M-80,{L*SA+4:.0f} L80,{L*SA-6:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
-    inc = ca if ca < -100 else max(-20, min(20, ca * 0.35))
+    inc = 180 if ca < -100 else (0 if abs(ca) < 45 else max(-20, min(20, ca * 0.35)))
     return (tn.peca(kx, ky, ca, 160, *tn.CANELA, cores, brilhos=((0.3, 0.3), (0.72, 0.2))) +
             tn.tenis_lado(ax, ay, inc) +
             tn.peca(x, y, coxa, L, *tn.COXA, cores, extra_dentro=short, brilhos=((0.72, 0.28),)))
@@ -398,7 +398,7 @@ def kpose(tr, cf, ct, fn, ff):
     mãos na coxa/joelho da frente por cinemática inversa (cotovelo só dobra para a frente)."""
     p = dict(tronco=tr, coxa_f=cf, joelho_f=SH - cf, coxa_t=ct, joelho_t=0, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
     K = tn._pt(210, 511, cf, 165); FLu = K[1] + 32
-    p['joelho_t'] = plant(p, (196, 499), ct, FLu)
+    p['joelho_t'] = plant(p, (196, 499), ct, FLu + 20 / (S_K or 1.0))   # pé da frente no colchonete
     g = fk(p)
     def on(f): return (g['Hf'][0] + (g['Kf'][0] - g['Hf'][0]) * f, g['Hf'][1] + (g['Kf'][1] - g['Hf'][1]) * f - 22)
     p['ombro_f'], p['cotovelo_f'] = ik(g['Sn'], on(fn))
@@ -407,9 +407,9 @@ def kpose(tr, cf, ct, fn, ff):
 
 
 KP = {  # (tronco, coxa de trás, coxa da frente, mão perto, mão longe) — copiadas dos quadros da referência
-    'up': (0, -14, 80, 0.38, 0.28), 'lean': (30, -8, 76, 0.96, 0.86), 'tall': (-3, -12, 80, 0.4, 0.3),
-    'arch': (-14, -24, 84, 0.42, 0.32), 'hands': (18, -10, 78, 1.0, 0.92), 'chest': (2, -14, 80, 0.98, 0.9),
-    'cta': (16, -10, 78, 1.0, 0.92)}
+    'up': (0, -14, 68, 0.42, 0.32), 'lean': (30, -8, 66, 0.96, 0.86), 'tall': (-3, -12, 68, 0.44, 0.34),
+    'arch': (-14, -24, 70, 0.46, 0.36), 'hands': (18, -10, 66, 1.0, 0.92), 'chest': (2, -14, 68, 0.98, 0.9),
+    'cta': (16, -10, 66, 1.0, 0.92)}
 
 
 def kblend(tau, keys):
@@ -502,33 +502,23 @@ def xray(p, a, parts='all', green=False):
     g = fk(p); T = g['T']; H, K, A = g['H'], g['K'], g['A']
     cf = math.radians(p['coxa_f']); u = (math.sin(cf), math.cos(cf)); nn = (math.cos(cf), -math.sin(cf))
     cs = math.radians(p['coxa_f'] + p['joelho_f']); us = (math.sin(cs), math.cos(cs)); ns = (math.cos(cs), -math.sin(cs))
-    ca = p['coxa_f'] + p['joelho_f']; inc = ca if ca < -100 else max(-20, min(20, ca * 0.35))
+    ca = p['coxa_f'] + p['joelho_f']; inc = 180 if ca < -100 else (0 if abs(ca) < 45 else max(-20, min(20, ca * 0.35)))
     th = math.radians(-inc); td = (math.cos(th), math.sin(th)); tp = (-td[1], td[0])
     full = parts == 'all'
-    cx, cy = T(-4, -62)
     s = f'<g opacity="{min(1, a):.2f}">'
-    s += (f'<g opacity="0.62"><ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{86*a:.1f}" ry="{128*a:.1f}" fill="#0A1C54" transform="rotate({p["tronco"]:.1f} {cx:.1f} {cy:.1f})"/>'
-          + ((_ln(H, K, 118 * a, '#0A1C54') + _ln(K, A, 92 * a, '#0A1C54') + _ln(A, V(A, td, 55), 52 * a, '#0A1C54')) if full else '') + '</g>')
-    s += pelvis_spine(g)
-    s += bone(V(H, u, 8), V(K, u, -10), 17, 15, 16)                                  # fêmur
-    s += f'<circle cx="{VV(H,u,16,nn,-15)[0]:.1f}" cy="{VV(H,u,16,nn,-15)[1]:.1f}" r="11" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'
+    hp = T(-4, -30)
+    s += f'<g transform="translate({hp[0]:.1f},{hp[1]:.1f}) scale(0.8) translate({-hp[0]:.1f},{-hp[1]:.1f})">{pelvis_spine(g, spine=False)}</g>'
+    s += bone(V(H, u, 10), V(K, u, -12), 11, 10, 11)                                 # fêmur
     if full:
-        P = VV(K, u, 0, nn, 27); s += f'<ellipse cx="{P[0]:.1f}" cy="{P[1]:.1f}" rx="10" ry="13" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'   # patela
-        s += bone(VV(K, us, 12, ns, 6), V(A, us, -8), 15, 13, 9)                          # tíbia
-        s += bone(VV(K, us, 24, ns, -12), VV(A, us, -14, ns, -8), 7)                       # fíbula
-        s += f'<circle cx="{V(A,td,4)[0]:.1f}" cy="{V(A,td,4)[1]:.1f}" r="10" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'
-        s += bone(VV(A, td, -16, tp, 6), VV(A, td, -4, tp, 8), 12)                          # calcâneo
-        for k in (-7, 0, 7): s += bone(VV(A, td, 18, tp, k * 0.6), VV(A, td, 52, tp, k), 5)  # metatarsos
+        P = VV(K, u, 0, nn, 24); s += f'<ellipse cx="{P[0]:.1f}" cy="{P[1]:.1f}" rx="7" ry="9" fill="{CR}" stroke="{CRD}" stroke-width="2.5"/>'   # patela
+        s += bone(VV(K, us, 14, ns, 5), V(A, us, -10), 10, 9, 7)                          # tíbia
+        s += bone(VV(K, us, 26, ns, -10), VV(A, us, -16, ns, -7), 4)                      # fíbula
     R, G = ('#22AA64', '#0E5E35') if green else ('#E8263A', '#8E0F1C')
     if full:
-        s += mus([VV(H, u, 40, nn, 0), V(K, u, -26)], 40, '#C81E2E', 0.8)                      # vasto
-        s += mus([T(-46, -52), T(-48, -4), VV(H, u, 46, nn, -24)], 30, '#C81E2E', 0.85)          # glúteo
-        s += mus([T(-10, 20), VV(H, u, 70, nn, -26), VV(K, u, -14, nn, -22)], 18, '#C81E2E', 0.85)  # posteriores
-        s += mus([VV(K, us, 14, ns, -18), VV(K, us, 62, ns, -30), VV(K, us, 112, ns, -14)], 24, '#C81E2E', 0.85)  # panturrilha
-        s += mus([VV(K, us, 18, ns, 15), VV(A, us, -18, ns, 11)], 11, '#C81E2E', 0.9)          # tibial anterior
-    s += mus([T(12, -70), T(24, -34), VV(H, u, 32, nn, -4)], 12, R, 0.95, G)                   # ilíaco
-    s += mus([T(-22, -186), T(-4, -124), T(20, -44), VV(H, u, 34, nn, -6)], 16, R, 1, G)       # psoas
-    s += mus([T(30, -30), VV(H, u, 44, nn, 26), VV(H, u, 118, nn, 30), VV(K, u, -2, nn, 24)], 19, R, 1, G)  # reto femoral
+        s += mus([T(-44, -44), T(-46, -6), VV(H, u, 40, nn, -22)], 22, '#E8263A', 0.9)        # glúteo
+        s += mus([VV(K, us, 16, ns, -14), VV(K, us, 60, ns, -24), VV(K, us, 104, ns, -12)], 16, '#E8263A', 0.9)  # panturrilha
+    s += mus([T(-10, -120), T(8, -70), T(20, -30), VV(H, u, 34, nn, -4)], 12, R, 1, G)       # psoas (flexor do quadril)
+    s += mus([T(30, -30), VV(H, u, 44, nn, 22), VV(H, u, 118, nn, 26), VV(K, u, -2, nn, 20)], 14, R, 1, G)  # reto femoral
     return s + '</g>'
 
 
@@ -650,12 +640,12 @@ def mat(x0, x1, y):
     return f'<rect x="{x0}" y="{y}" width="{x1-x0}" height="16" rx="8" fill="#4B4FD6" stroke="#0A1C54" stroke-width="3"/>'
 
 
-def box_couch(rx, top, floor):
+def box_couch(rx, top, floor, w=330):
+    """Banquinho estofado (menor), em tons de azul."""
     h = floor - top
-    return (f'<rect x="{rx-2600:.0f}" y="{top:.0f}" width="2600" height="{h-16:.0f}" rx="14" fill="#3557B8" stroke="#0A1C54" stroke-width="6"/>'
-            f'<rect x="{rx-2600:.0f}" y="{top:.0f}" width="2600" height="{h*0.14:.0f}" rx="12" fill="#5578D2" stroke="#0A1C54" stroke-width="6"/>'
-            f'<line x1="{rx-2600:.0f}" y1="{top+h*0.32:.0f}" x2="{rx-8:.0f}" y2="{top+h*0.32:.0f}" stroke="#2A4699" stroke-width="5"/>'
-            f'<rect x="{rx-58:.0f}" y="{floor-18:.0f}" width="40" height="18" fill="#0A1C54"/>')
+    return (f'<rect x="{rx-w+22:.0f}" y="{floor-30:.0f}" width="22" height="30" fill="#0A1C54"/><rect x="{rx-44:.0f}" y="{floor-30:.0f}" width="22" height="30" fill="#0A1C54"/>'
+            f'<rect x="{rx-w:.0f}" y="{top:.0f}" width="{w}" height="{h-26:.0f}" rx="16" fill="#3557B8" stroke="#0A1C54" stroke-width="6"/>'
+            f'<rect x="{rx-w:.0f}" y="{top:.0f}" width="{w}" height="{min(42, h*0.3):.0f}" rx="16" fill="#5578D2" stroke="#0A1C54" stroke-width="6"/>')
 
 
 def cushion2(cx, top, w):
@@ -698,7 +688,7 @@ def scene2(t, n):
         p, K, FL = kpose(tr, cf, ct, fn, ff)
         tx = AX - s * K[0]; ty = (AY - 20) - s * FL
         A = (K[0] + 160 * math.sin(math.radians(SH)), K[1] + 160 * math.cos(math.radians(SH)))
-        bx, btop = tx + s * (A[0] + 30), ty + s * (A[1] + 17)
+        bx, btop = tx + s * (A[0] + 22), ty + s * (A[1] + 15)
         wo = [mat(AX - 195, AX + 900, AY), box_couch(bx, btop, AY), cushion2(AX, AY - 22, 108 * s / 1.3)]
         # sobreposições anatômicas (seguem a pose)
         if sh['a'] == 0:
