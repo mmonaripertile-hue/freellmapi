@@ -675,8 +675,23 @@ def kneel_scale():
     return S_K
 
 
+def cta_front(t, n):
+    """CTA no padrão do estilo: corte para a Tia de frente, centralizada, falando com o público;
+    em "Tia Nastácia" ela sobe os braços para o duplo bíceps (antecipação + overshoot) e flexiona
+    suavemente em "siga", "dia" e "aparelho"; confete na subida e em "academia"."""
+    up = eiob((t - 64.85) / 0.55)
+    flex = sum(spring(t - t0) for t0 in (66.32, 68.36, 70.24) if -0.1 < t - t0 < 1.2)
+    o = 8 + 82 * up; c = (90 + 16 * flex) * up
+    pose = dict(ombro_e=o, cotovelo_e=c, ombro_d=o, cotovelo_d=c, perna_e=3, perna_d=3, h=345)
+    z = 1 + 0.03 * eio((t - 62.62) / 8)          # aproximação lenta da câmera, sem tremer
+    return (confetti(t, 64.98) + confetti(t, 69.14)
+            + f'<g transform="translate(540,{FY}) scale({z:.4f}) translate(-540,{-FY})">{tia(t, n, "frente", pose, 540, 1.22)}</g>')
+
+
 def scene2(t, n):
     tau = tau_of(t); sh = shot_at(tau); kind = sh['kind']
+    if t >= 62.62:
+        return cta_front(t, n), ''.join(ui2(t, tau, sh))
     k, sx, sy = camk(sh, tau); AX, AY = ANCH[kind]
     br = math.sin(t * 2 * math.pi * 0.28); bt = beat(t)
     w, ui, xtra = [], [], ''
@@ -804,7 +819,7 @@ LABELS = [  # (tau0, tau1, texto, cor) — mesmas posições/tempos dos rótulos
     (43.3, 44.45, '45 segundos cada lado', '#2A69DF'), (44.5, 45.95, 'Mãos no joelho da frente', '#2A69DF'), (46.0, 46.9, 'Peito erguido', '#2A69DF'),
     (53.9, 55.0, '+ Fortalecimento', '#2A69DF'), (55.0, 56.6, 'Alongar ajuda', '#22AA64'), (56.6, 59.0, 'Fortalecer é importante', '#E8263A'),
     (59.6, 62.6, 'Fortaleça os flexores', '#22AA64'), (62.7, 64.3, 'Levante alguns centímetros', '#22AA64'), (64.35, 66.3, '10 a 15 vezes por lado', '#2A69DF'),
-    (67.4, 69.3, 'Mais um vídeo da Tia', '#5A6478'), (69.35, 71.1, 'Um exercício por dia', '#22AA64')]
+]
 
 
 def ui2(t, tau, sh):
@@ -844,28 +859,11 @@ def ui2(t, tau, sh):
     ttl = {0: 'Alongamento do sofá', 4.8: 'Flexores do quadril', 8.9: 'Flexores do quadril', 59.0: 'Elevação de perna'}.get(sh['a'], 'Alongamento do sofá')
     if t < 62.62: u.append(title(ttl, t, 0.1))
     # CTA
+    for a, b, txt, c in ((64.06, 65.9, 'Mais um vídeo da Tia', '#5A6478'), (67.3, 68.8, 'Um exercício por dia', '#22AA64'),
+                         (68.86, 70.95, 'Sem academia e sem aparelho', '#22AA64')):   # rótulos da CTA presos à fala
+        if a <= t <= b: u.append(pill(540, 1560, txt.upper(), c, sc=popk(t, a, 0.22), op=fade(t, b - 0.18, 0.18)))
     if t >= 62.62:
         u.append(pill(540, 196, 'SIGA A TIA NASTÁCIA', '#FFC83B', tc='#0A1C54', border='#FFFFFF', size=46, font=ImageFont.truetype(FONT, 46), h=92, sc=popk(t, 62.66)))
-    if tau >= 71.1 and t >= 66.0:
-        a = eio((t - 66.2) / 0.35)
-        on = t >= 66.75
-        cardy = 660 + 60 * (1 - eob((t - 66.2) / 0.4, 1.2))
-        av = tn.cabeca_frente_nova(0, 0, 'feliz', None)
-        u.append(f'<rect width="{W}" height="{H}" fill="#0A1C54" opacity="{0.5*a:.2f}"/>')
-        u.append(f'<g opacity="{a:.2f}" transform="translate(540,{cardy:.1f})">'
-                 f'<rect x="-430" y="-130" width="860" height="260" rx="34" fill="#FFFFFF" stroke="#0A1C54" stroke-width="4"/>'
-                 f'<circle cx="-330" cy="0" r="78" fill="#2A69DF"/><g transform="translate(-330,14) scale(0.72)">{av}</g>'
-                 f'<text x="-220" y="-22" font-family="Inter" font-weight="700" font-size="46" fill="#0B0B13">Tia Nastácia</text>'
-                 f'<text x="-220" y="30" font-family="Inter" font-weight="500" font-size="32" fill="#5A6478">1 exercício por dia · sem academia</text>'
-                 + pill(-100 + 0, 84, 'SEGUINDO ✓'.replace(' ✓', '') if on else 'SEGUIR', '#22AA64' if on else '#2A69DF', size=34, h=62,
-                        sc=1 - 0.1 * math.exp(-(t - 66.75) * 12) if on else 1) + '</g>')
-        if on:
-            hp = popk(t, 66.8, 0.3)
-            u.append(f'<g transform="translate(820,{cardy-60:.0f}) scale({hp:.2f})"><path d="M0,14 C-30,-8 -22,-34 0,-18 C22,-34 30,-8 0,14 Z" fill="#E8263A"/></g>')
-        cu = eio((t - 66.25) / 0.45)
-        if t < 67.6:
-            hx2, hy2 = 900 - 450 * cu, 1100 - 300 * cu + (12 if 66.68 < t < 66.82 else 0)
-            u.append(f'<g transform="translate({hx2:.0f},{hy2:.0f}) rotate(-20) scale(1.4)"><path d="M0,0 L0,-30 Q0,-40 9,-40 Q18,-40 18,-30 L18,-6 L34,-4 Q46,-2 44,12 L40,40 L4,40 Z" fill="#FFF" stroke="#0A1C54" stroke-width="5" stroke-linejoin="round"/></g>')
     return u
 
 
@@ -964,8 +962,8 @@ def synth_audio():
          (44.32, shimmer(), .35), (45.6, whoosh(), .6), (45.64, flip(), .7), (46.0, riser(0.48), .3), (46.48, scratch(), .6), (46.8, whistle(), .4),
          (47.16, boom(), .7), (47.16, thud(), .9), (48.3, whoosh(), .6), (49.7, whoosh(0.4), .4), (53.38, ding(2093), .45), (53.94, ding(2637), .45),
          (55.6, whoosh(), .6), (55.68, thud(), .7), (55.9, ding(), .45), (56.94, pop(), .5), (57.84, ding(2349), .45), (59.34, pop(), .5),
-         (61.2, shimmer(), .35), (62.6, whoosh(), .6), (62.66, pop(), .5), (64.98, fanfare(), .45), (64.98, pop(), .6), (66.22, pop(), .5),
-         (66.72, tick(), 1.0), (66.74, ding(2637), .45), (66.72, pop(), .6)]
+         (61.2, shimmer(), .35), (62.6, whoosh(), .6), (62.66, pop(), .5), (64.98, fanfare(), .45), (64.98, pop(), .6), (64.85, whoosh(0.4), .5),
+         (66.32, pop(), .5), (68.36, pop(), .5), (69.14, pop(), .6), (69.14, shimmer(), .3), (70.24, ding(2637), .4)]
     E += [(4.56 + k * 0.025, tick(), 0.6) for k in range(29)]
     E += [(7.72 + k * 0.25, tick(), 0.7) for k in range(8)]
     E += [(22.4 + k * 0.5, tick(), 0.6) for k in range(5)] + [(26.56 + k * 0.5, tick(), 0.6) for k in range(4)] + [(40.12 + k * 0.5, tick(), 0.6) for k in range(4)]
