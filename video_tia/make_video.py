@@ -334,266 +334,563 @@ def confetti(t, t0):
 
 
 # ------------------------------------------------------------ câmera
-def cam(t):
-    """(zoom, foco_x, foco_y, tremor) com cortes por cena."""
-    def zin(t0, t1, z, fx, fy, d=0.32):
-        if t0 <= t < t1:
-            u = eob((t - t0) / d, 1.2); return 1 + (z - 1) * u, 540 + (fx - 540) * u, 960 + (fy - 960) * u
-    shake = 0
-    for ts, amp in ((0.0, 26), (1.22, 10), (12.54, 22), (47.16, 30), (55.68, 12), (64.98, 14)):
-        if 0 <= t - ts < 0.45: shake = amp * math.exp(-(t - ts) * 9)
-    if t < 1.1:
-        u = eio(t / 1.1); z = 1.45 - 0.45 * u; return z, 420 + 120 * u, 980 - 20 * u, shake
-    for a in (zin(9.72, 11.85, 1.75, 440, 1000), zin(34.4, 38.2, 1.4, 520, 1010), zin(51.0, 55.6, 1.15, 600, 1150)):
-        if a: return (*a, shake)
-    base = [0, 6.45, 11.85, 13.95, 25.0, 38.2, 45.6, 48.3, 55.6, 62.6]
-    t0 = max(b for b in base if b <= t)
-    z = 1.0 + 0.035 * eio((t - t0) / 6)            # dolly lento (nada parado)
-    return z, 540, 1000, shake
-
-
-# ------------------------------------------------------------ cenas
-def scene(t, n):
-    """Retorna (mundo, ui)."""
-    w, ui = [], []
-    br = math.sin(t * 2 * math.pi * 0.28)            # respiração
-    bt, wb = beat(t), wbeat(t)
-
-    # ---------- A · gancho: alongamento do sofá, lombar em brasa
-    if t < 6.45:
-        hx, s = 470, 1.6
-        p = dict(KNEEL); p['tronco'] += 1.5 * br + 2 * bt; p['coxa_f'] += 2.5 * br; p['h'] += 3 * br
-        p['ombro_f'] += 4 * wb; p['cotovelo_f'] += 6 * wb
-        w.append(couch(hx - 100 * s)); w.append(cushion(hx - 24 * s, FY))
-        w.append(tia(t, n, 'lado', p, hx, s))
-        lx, ly = body_pt(p, hx, s, 'lombar')
-        w.append(glow(lx, ly, 120, 'gR', t, 0.0))
-        ui.append(title('Alongamento do sofá', t, 0.15))
-        if t >= 4.56:
-            day = min(30, 1 + int((t - 4.56) / 0.025)) if t < 5.3 else 30
-            ui.append(calendar(t, day, None))
-        for k, (qx, qy) in enumerate(((330, 470), (540, 400), (760, 470))):
-            sc = popk(t, 5.08 + k * 0.1)
-            if sc: ui.append(pill(qx, qy + 8 * math.sin(t * 6 + k), '?', ['#22AA64', '#F07918', '#7FB2FF'][k], size=60, font=ImageFont.truetype(FONT, 60), h=96, padx=30, sc=sc))
-        ui.append(label(t, 1.22, 6.2, 'Lombar tensa', '#E8263A', (300, 1560), cam_pt(t, lx, ly)))
-
-    # ---------- B · sentada o dia todo -> flexores encurtam
-    elif t < 11.85:
-        hx, s = 360, 1.4
-        typ = math.sin(t * 22) * (1 if 6.6 < t < 9.6 else 0.2)
-        p = P(tronco=-4 + br, coxa_f=85, joelho_f=-85, coxa_t=80, joelho_t=-82, ombro_f=48 + 3 * typ, cotovelo_f=72 - 4 * typ,
-              ombro_t=40 - 3 * typ, cotovelo_t=62 + 4 * typ, h=194 + 2 * br)
-        w.append(chair_desk(hx, s)); w.append(tia(t, n, 'lado', p, hx, s))
-        w.append(web(hx - 230, FY - 300, popk(t, 8.96, 0.35)))
-        ui.append(clock(860, 640, t, 7.72, 9.6))
-        ui.append(label(t, 7.88, 9.6, 'Sentada o dia todo', '#E8263A', (540, 1560), cam_pt(t, hx, FY - 150)))
-        if t >= 9.72:
-            qx, qy = body_pt(p, hx, s, 'quadril'); mx, my = body_pt(p, hx, s, 'coxa_mid')
-            sq = 1 - 0.3 * eiob((t - 10.46) / 0.5)
-            w.append(muscle((qx - 30, qy - 60), (mx, my), 30, t, 9.9, squash=sq))
-            ui.append(label(t, 10.46, None, 'Flexores encurtam', '#E8263A', (540, 1560), cam_pt(t, (qx + mx) / 2 - 10, (qy + my) / 2 - 20)))
-        ui.append(title('Flexores do quadril', t, 6.5)); ui.append(week(t, 1, 6.5)); ui.append(calendar(t, 1, 6.62))
-
-    # ---------- C · tensão na lombar (pelve inclinada)
-    elif t < 13.95:
-        hx, s = 540, 1.4
-        arch = eiob((t - 12.3) / 0.4)
-        p = P(tronco=2 - 10 * arch + br, coxa_f=6, coxa_t=-4, ombro_f=4, cotovelo_f=30, ombro_t=-10, cotovelo_t=30)
-        w.append(tia(t, n, 'lado', p, hx, s))
-        lx, ly = body_pt(p, hx, s, 'lombar')
-        w.append(glow(lx, ly, 110, 'gR', t, 12.54))
-        ui.append(label(t, 12.54, None, 'Tensão na lombar', '#E8263A', (720, 1560), cam_pt(t, lx, ly)))
-        ui.append(title('Flexores do quadril', t, -1)); ui.append(week(t, 1, -1)); ui.append(calendar(t, 1, -9))
-
-    # ---------- D · montagem do alongamento + segurar 20 s (troca de lado)
-    elif t < 25.0:
-        hx, s = 470, 1.6
-        stand = P(tronco=4, coxa_f=8, coxa_t=-6, ombro_f=20, cotovelo_f=40)
-        both = P(tronco=2, coxa_f=-10, joelho_f=-80, coxa_t=-6, joelho_t=-84, ombro_f=8, cotovelo_f=20, ombro_t=-6, cotovelo_t=20, h=196)
-        shin = dict(both, joelho_f=-150, coxa_f=-12)
-        lift = dict(shin, coxa_t=62, joelho_t=-112, h=200, ombro_f=30, cotovelo_f=40)
-        p = track(t, [(0, stand), (16.44, both, 0.55), (19.3, shin, 0.5), (20.5, lift, 0.35), (20.9, KNEEL, 0.35)])
-        if t > 21.3: p['tronco'] += 1.5 * br; p['coxa_f'] += 2 * br; p['h'] += 3 * br
-        p['ombro_f'] += 5 * wb
-        flip = 1.0
-        if t >= 24.04:
-            u = eiob((t - 24.04) / 0.45); flip = math.cos(u * math.pi)
-        wo = [couch(hx - 100 * s)]
-        cy = -400 + (FY + 400) * eio((t - 14.54) / 0.35) if t < 14.89 else FY
-        if t >= 14.54:
-            bounce = 1 + 0.25 * spring(t - 14.89) if t >= 14.89 else 1
-            wo.append(cushion(hx - 24 * s, cy, bounce))
-        wo.append(tia(t, n, 'lado', p, hx, s))
-        w.append(f'<g transform="translate(540,0) scale({flip:.3f},1) translate(-540,0)">{"".join(wo)}</g>')
-        kx, ky = body_pt(p, hx, s, 'joelho', 1)
-        ui.append(label(t, 14.54, 16.3, 'Almofada perto do sofá', '#2A69DF', (540, 1560), cam_pt(t, hx - 24 * s, FY - 30)))
-        ui.append(label(t, 16.88, 18.1, 'Joelho no chão', '#22AA64', (540, 1560), cam_pt(t, hx - 30 * s, FY - 20)))
-        ui.append(label(t, 18.3, 20.4, 'Canela no sofá', '#22AA64', (540, 1560), cam_pt(t, hx - 85 * s, FY - 130 * s)))
-        ui.append(label(t, 20.72, 22.3, 'Pé à frente', '#22AA64', (540, 1560), cam_pt(t, hx + 150 * s, FY - 20)))
-        ui.append(icon_check(840, 900, popk(t, 17.4) * fade(t, 18.1)))
-        ui.append(timer(t, 22.4, 24.9, 20))
-        ui.append(label(t, 23.04, 24.9, '20 s cada lado', '#2A69DF', (540, 1560), (540, 1500)))
-        ui.append(title('Alongamento do sofá', t, 13.98))
-        ui.append(calendar(t, 1, -9)); ui.append(week(t, 1, -1))
-    # ---------- E · semana 2
-    elif t < 38.2:
-        hx, s = 470, 1.6
-        good = dict(KNEEL, ombro_f=8, cotovelo_f=30, ombro_t=-4, cotovelo_t=30)
-        p = track(t, [(0, good), (31.46, dict(good, tronco=0)), (32.84, dict(good, tronco=-15, h=190), 0.4),
-                      (33.75, dict(good, tronco=0), 0.4)])
-        p['tronco'] += 1.2 * br; p['coxa_f'] += 2.5 * br; p['h'] += 3 * br; p['ombro_f'] += 4 * wb
-        if 28.68 < t < 29.9: p['h'] += 4 * abs(math.sin((t - 28.68) * 8))          # aperta o glúteo
-        w.append(couch(hx - 100 * s)); w.append(cushion(hx - 24 * s, FY))
-        w.append(tia(t, n, 'lado', p, hx, s))
-        gx, gy = body_pt(p, hx, s, 'gluteo'); bx, by = body_pt(p, hx, s, 'barriga'); lx, ly = body_pt(p, hx, s, 'lombar')
-        w.append(glow(gx, gy, 95, 'gG', t, 28.68, 31.3, False)); w.append(glow(bx, by, 85, 'gG', t, 30.1, 31.3, False))
-        if 31.46 <= t < 34.3:
-            cx_, cy_ = body_pt(p, hx, s, 'costas'); a = popk(t, 31.46) * fade(t, 34.1)
-            w.append(f'<line x1="{lx:.0f}" y1="{ly+60:.0f}" x2="{cx_:.0f}" y2="{cy_-110:.0f}" stroke="#22AA64" stroke-width="8" stroke-dasharray="18 14" opacity="{a:.2f}"/>')
-        if 32.84 <= t < 33.75: w.append(glow(lx, ly, 90, 'gR', t, 32.84, 33.6))
-        ui.append(icon_check(250, 760, popk(t, 32.95) * fade(t, 33.7), ok=False))
-        ui.append(icon_check(250, 760, popk(t, 33.9) * fade(t, 34.4)))
-        ui.append(label(t, 28.68, 30.0, 'Contraia os glúteos', '#22AA64', (540, 1560), cam_pt(t, gx, gy)))
-        ui.append(label(t, 30.1, 31.4, 'Ative o abdômen', '#22AA64', (540, 1560), cam_pt(t, bx, by)))
-        ui.append(label(t, 31.46, 32.8, 'Tronco ereto', '#22AA64', (540, 1560), cam_pt(t, *body_pt(p, hx, s, 'peito'))))
-        ui.append(label(t, 32.84, 33.8, 'Não arqueie', '#E8263A', (540, 1560), cam_pt(t, lx, ly)))
-        if t >= 34.4:
-            qx, qy = body_pt(p, hx, s, 'quadril'); kx, ky = body_pt(p, hx, s, 'joelho', 1)
-            sq = 1 + 0.04 * math.sin(t * 5)
-            w.append(muscle((qx - 20, qy - 50), (kx + 10, ky - 10), 34, t, 35.32, squash=sq))
-            ui.append(label(t, 36.02, None, 'Frente do quadril', '#E8263A', (300, 1560), cam_pt(t, qx, qy - 20)))
-            ui.append(label(t, 37.14, None, 'Coxa', '#E8263A', (800, 1560), cam_pt(t, (qx + kx) / 2, (qy + ky) / 2)))
-        ui.append(timer(t, 26.56, 28.6, 30))
-        ui.append(title('Alongamento do sofá', t, -1)); ui.append(week(t, 2, 25.04)); ui.append(calendar(t, 8, 25.04))
-    # ---------- F · semana 3
-    elif t < 45.6:
-        hx, s = 470, 1.6
-        base = dict(KNEEL, ombro_f=8, cotovelo_f=30, ombro_t=-4, cotovelo_t=30)
-        hands = dict(KNEEL)
-        p = track(t, [(0, base), (42.48, hands, 0.5), (44.32, dict(hands, tronco=-3, h=202), 0.45)])
-        p['tronco'] += 1.2 * br; p['coxa_f'] += 2.5 * br; p['h'] += 3 * br
-        w.append(couch(hx - 100 * s)); w.append(cushion(hx - 24 * s, FY))
-        w.append(tia(t, n, 'lado', p, hx, s))
-        px_, py_ = body_pt(p, hx, s, 'peito')
-        w.append(sparkle(px_, py_ - 40, 110, t, 44.4, 6, 3))
-        ui.append(timer(t, 40.12, 42.3, 45))
-        ui.append(label(t, 40.12, 42.3, '45 s cada lado', '#2A69DF', (540, 1560), (540, 1500)))
-        ui.append(label(t, 42.84, 44.2, 'Mãos no joelho', '#22AA64', (540, 1560), cam_pt(t, *body_pt(p, hx, s, 'joelho_t', 1))))
-        ui.append(label(t, 44.32, None, 'Peito erguido', '#22AA64', (540, 1560), cam_pt(t, px_, py_)))
-        ui.append(title('Alongamento do sofá', t, -1)); ui.append(week(t, 3, 38.24)); ui.append(calendar(t, 15, 38.24))
-    # ---------- G · reviravolta: fortalecimento
-    elif t < 48.3:
-        hx, s = 540, 1.3
-        base = PF(ombro_e=20, cotovelo_e=-70, ombro_d=22, cotovelo_d=-70)
-        surp = PF(ombro_e=150, cotovelo_e=20, ombro_d=150, cotovelo_d=20, h=352)
-        flex = PF(ombro_e=20, cotovelo_e=-70, ombro_d=90, cotovelo_d=100)
-        p = track(t, [(0, base), (46.48, surp, 0.35), (47.35, flex, 0.4)])
-        p['h'] += 4 * br + 8 * bt
-        if t > 47.5: p['cotovelo_d'] += 12 * math.sin((t - 47.5) * 9)
-        w.append(tia(t, n, 'frente', p, hx, s))
-        dy = -300 + (FY - 30 + 300) * eio((t - 46.8) / 0.36) ** 2 if t < 47.16 else FY - 30 - 30 * spring(t - 47.16)
-        if t >= 46.8: w.append(dumbbell(hx + 300, dy, 12 if t < 47.16 else 0))
-        ui.append(burst(540, 560, '+ FORÇA!', popk(t, 47.16, 0.3)))
-        ui.append(burst(300, 470, 'E TEM MAIS!', popk(t, 46.48, 0.25) * fade(t, 47.1), 6))
-        ui.append(week(t, 4, 45.64)); ui.append(calendar(t, 22, 45.64)); ui.append(title('Fortalecimento', t, 45.7))
-    # ---------- H · elevação de perna sentada
-    elif t < 55.6:
-        hx, s = 330, 1.5
-        bent = P(tronco=-2, coxa_f=128, joelho_f=-118, coxa_t=135, joelho_t=-125, ombro_f=-32, cotovelo_f=4, ombro_t=-36, cotovelo_t=4, h=62)
-        ext = dict(bent, coxa_f=88, joelho_f=0)
-        p = track(t, [(0, bent), (49.7, ext, 0.45)])
-        reps = 0
-        if t >= 50.96:
-            c = (t - 50.96) / 1.1; reps = int(c) + (1 if c % 1 > 0.35 else 0)
-            ph = c % 1
-            lift = eob(ph / 0.35, 1.0) if ph < 0.35 else (1 if ph < 0.6 else 1 - eio((ph - 0.6) / 0.4))
-            p['coxa_f'] = 88 + 11 * lift
-        p['tronco'] += br; p['h'] += 1.5 * br
-        w.append(f'<rect x="{hx-200}" y="{FY-4}" width="760" height="22" rx="11" fill="#0A1C54" opacity="0.8"/>')
-        w.append(tia(t, n, 'lado', p, hx, s))
-        if t >= 50.96:
-            ax_, ay_ = tn._pt(210, 511, p['coxa_f'], 330)
-            fx_, fy_ = hx + (ax_ - 200) * s, FY - s * (505 + p['h']) + ay_ * s
-            a = popk(t, 50.96) * (0.6 + 0.4 * math.sin(t * 6))
-            w.append(f'<g opacity="{min(1,a):.2f}" transform="translate({fx_+40:.0f},{fy_-70:.0f})"><path d="M0,40 L0,-30" stroke="#22AA64" stroke-width="12" stroke-linecap="round"/>'
-                     f'<path d="M-24,-10 L0,-40 L24,-10" fill="none" stroke="#22AA64" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>')
-            ui.append(label(t, 51.0, 53.1, 'Levante uns centímetros', '#22AA64', (540, 1560), cam_pt(t, fx_, fy_)))
-            cnt = min(15, reps)
-            ui.append(f'<g transform="translate(905,1640) scale({popk(t,50.96):.3f})"><text x="0" y="0" font-family="Inter" font-weight="900" font-size="120" fill="#FFC83B" '
-                      f'stroke="#0A1C54" stroke-width="8" paint-order="stroke" text-anchor="middle">{cnt}</text>'
-                      f'<text x="0" y="48" font-family="Inter" font-weight="700" font-size="28" fill="#FFF" text-anchor="middle">REPS / PERNA</text>'
-                      f'<rect x="-90" y="64" width="180" height="16" rx="8" fill="#0A1C54"/><rect x="-90" y="64" width="{180*cnt/15:.0f}" height="16" rx="8" fill="#FFC83B"/></g>')
-        ui.append(label(t, 53.38, None, '10 a 15 por lado', '#2A69DF', (360, 1700), (360, 1640)))
-        ui.append(label(t, 49.7, 50.9, 'Estenda uma perna', '#2A69DF', (540, 1560), cam_pt(t, hx + 260, FY - 90)))
-        ui.append(week(t, 4, -1)); ui.append(calendar(t, 22, -9)); ui.append(title('Elevação de perna', t, 48.38))
-    # ---------- I · alongar + fortalecer (frente)
-    elif t < 62.6:
-        hx, s = 540, 1.3
-        p = PF(ombro_e=24 + 8 * bt, cotovelo_e=-80, ombro_d=30 + 30 * eio((t - 56.94) / 0.4) + 14 * bt, cotovelo_d=40 + 50 * eio((t - 56.94) / 0.4))
-        if t >= 59.3: p['ombro_e'] = 60 + 10 * bt; p['cotovelo_e'] = 60
-        p['h'] += 4 * br + 6 * wb
-        w.append(tia(t, n, 'frente', p, hx + 10 * math.sin(t * 1.4), s))
-        ui.append(pill(250, 1580, 'ALONGAR', '#2A69DF', sc=popk(t, 55.68), size=40, font=ImageFont.truetype(FONT, 40), h=80))
-        ui.append(icon_check(250, 1680, popk(t, 55.9) * 0.8))
-        ui.append(pill(510, 1580, '+', '#F07918', sc=popk(t, 56.94), size=50, font=ImageFont.truetype(FONT, 50), h=80, padx=24))
-        ui.append(pill(790, 1580, 'FORTALECER', '#22AA64', sc=popk(t, 57.12), size=40, font=ImageFont.truetype(FONT, 40), h=80))
-        ui.append(icon_check(790, 1680, popk(t, 57.84) * 0.8))
-        ui.append(label(t, 59.34, None, 'Controle do quadril', '#22AA64', (300, 1800), cam_pt(t, hx - 60, FY - 480)))
-        ui.append(label(t, 61.2, None, 'Menos tensão', '#22AA64', (790, 1800), cam_pt(t, hx + 60, FY - 560)))
-        ui.append(sparkle(540, 760, 260, t, 61.3, 7, 9))
-        st = popk(t, 55.68, 0.25)
-        ui.append(calendar(t, 30, 55.68))
-        if st: ui.append(f'<g transform="translate(900,580) rotate(-10) scale({st*1.0:.2f})"><rect x="-96" y="-30" width="192" height="60" rx="10" fill="none" stroke="#22AA64" stroke-width="7"/>'
-                         f'<text x="0" y="13" font-family="Inter" font-weight="900" font-size="34" fill="#22AA64" text-anchor="middle">30 DIAS</text></g>')
-        ui.append(title('Alongar + fortalecer', t, 55.68))
-    # ---------- J · CTA
-    else:
-        hx, s = 540, 1.3
-        talk = PF(ombro_e=22 + 10 * bt, cotovelo_e=-75, ombro_d=34 + 16 * bt, cotovelo_d=60 + 10 * wb)
-        bic = PF(ombro_e=90, cotovelo_e=95, ombro_d=90, cotovelo_d=95, h=350)
-        p = track(t, [(0, talk), (64.85, bic, 0.45)])
-        if t > 65.3: p['cotovelo_e'] += 14 * math.sin((t - 65.3) * 5); p['cotovelo_d'] += 14 * math.sin((t - 65.3) * 5)
-        p['h'] += 4 * br + 7 * wb
-        w.append(tia(t, n, 'frente', p, hx + 8 * math.sin(t * 1.2), s))
-        sc = popk(t, 62.66)
-        ui.append(pill(540, 196, 'SIGA A TIA NASTÁCIA', '#FFC83B', tc='#0A1C54', border='#FFFFFF', size=46, font=ImageFont.truetype(FONT, 46), h=92, sc=sc))
-        ui.append(confetti(t, 64.98))
-        if t >= 66.22:
-            on = t >= 66.72
-            b = popk(t, 66.22) * (1 - 0.12 * math.exp(-(t - 66.72) * 10) if on else 1)
-            ui.append(pill(540, 1600, 'SEGUINDO' if on else '+ SEGUIR', '#22AA64' if on else '#E8263A', size=40, font=ImageFont.truetype(FONT, 40), h=84, sc=b))
-            cu = eio((t - 66.22) / 0.45)
-            hx2, hy2 = 900 - 270 * cu, 1900 - 270 * cu + (14 if 66.66 < t < 66.8 else 0)
-            if t < 67.6:
-                ui.append(f'<g transform="translate({hx2:.0f},{hy2:.0f}) rotate(-20) scale(1.3)"><path d="M0,0 L0,-30 Q0,-40 9,-40 Q18,-40 18,-30 L18,-6 L34,-4 Q46,-2 44,12 L40,40 L4,40 Z" fill="#FFF" stroke="#0A1C54" stroke-width="5" stroke-linejoin="round"/></g>')
-        ui.append(sparkle(540, 400, 300, t, 64.98, 8, 5))
-    return ''.join(w), ''.join(ui)
-
-
-def cam_pt(t, x, y):
-    z, fx, fy, sh = cam(t)
-    return (x - fx) * z + 540, (y - fy) * z + 960
-
-
 DEFS = ('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A69DF"/><stop offset="1" stop-color="#1847A7"/></linearGradient>'
         '<radialGradient id="gR"><stop offset="0" stop-color="#FF4A3A" stop-opacity="0.95"/><stop offset="0.55" stop-color="#E8263A" stop-opacity="0.55"/><stop offset="1" stop-color="#E8263A" stop-opacity="0"/></radialGradient>'
         '<radialGradient id="gG"><stop offset="0" stop-color="#4BE08F" stop-opacity="0.9"/><stop offset="0.55" stop-color="#22AA64" stop-opacity="0.5"/><stop offset="1" stop-color="#22AA64" stop-opacity="0"/></radialGradient></defs>')
-CUTS = [6.45, 11.85, 13.95, 25.0, 38.2, 45.6, 48.3, 55.6, 62.6]
+
+
+# ============================================================ v2: cópia plano a plano da referência
+OFF = 230           # desloca o quadro da referência para cima (legenda do estilo fica livre a 1398 px)
+SH = -165           # canela de trás apoiada no banco (aponta para cima)
+C = tn.C
+
+
+def perna_ok(x, y, coxa, joelho, atras=False):
+    """perna() da skill, com uma única correção física: quando a canela aponta para cima (pé no banco),
+    o tênis acompanha a canela (peito do pé apoiado, sola para cima) em vez de ficar travado a ±20°."""
+    joelho = min(joelho, 0)
+    cores = (C["pele_tras"], C["pele_tras_sombra"], C["pele_tras_brilho"]) if atras else (C["pele"], C["pele_sombra"], C["pele_brilho"])
+    kx, ky = tn._pt(x, y, coxa, 165)
+    ca = coxa + joelho
+    ax, ay = tn._pt(kx, ky, ca, 160)
+    L = 165; SA = tn.SHORT_ATE
+    short = (f'<rect x="-80" y="-80" width="160" height="{80 + L*SA:.0f}" fill="{C["short"]}"/>'
+             f'<ellipse cx="-14" cy="{L*0.22:.0f}" rx="7" ry="26" fill="{C["short_luz"]}"/>'
+             f'<path d="M-6,-40 L22,{L*SA:.0f}" stroke="{C["faixa"]}" stroke-width="10"/>'
+             f'<path d="M-80,{L*SA+4:.0f} L80,{L*SA-6:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
+    inc = ca if ca < -100 else max(-20, min(20, ca * 0.35))
+    return (tn.peca(kx, ky, ca, 160, *tn.CANELA, cores, brilhos=((0.3, 0.3), (0.72, 0.2))) +
+            tn.tenis_lado(ax, ay, inc) +
+            tn.peca(x, y, coxa, L, *tn.COXA, cores, extra_dentro=short, brilhos=((0.72, 0.28),)))
+tn.perna = perna_ok
+
+
+# ------------------------------------------------------------ cinemática (unidades da skill)
+def fk(p):
+    tr = p['tronco']; r = math.radians(tr)
+    def T(x, y, sx=1.25):
+        x *= sx; return (200 + x * math.cos(r) - y * math.sin(r), 505 + x * math.sin(r) + y * math.cos(r))
+    sx_, sy_ = tn._pt(200, 505, 180 - tr, 200)
+    H = (210, 511); K = tn._pt(*H, p['coxa_f'], 165); A = tn._pt(*K, p['coxa_f'] + p['joelho_f'], 160)
+    Hf = (196, 499); Kf = tn._pt(*Hf, p['coxa_t'], 165); Af = tn._pt(*Kf, p['coxa_t'] + p['joelho_t'], 160)
+    hx, hy = tn._pt(200, 505, 180 - tr, 318)
+    return dict(T=T, Sn=(sx_ + 4, sy_ + 8), Sf=(sx_ - 6, sy_ + 4), H=H, K=K, A=A, Hf=Hf, Kf=Kf, Af=Af, head=(hx + 4, hy))
+
+
+def ik(S, T, L1=118, L2=116):
+    dx, dy = T[0] - S[0], T[1] - S[1]
+    d = max(abs(L1 - L2) + 2, min(math.hypot(dx, dy), L1 + L2 - 2))
+    th = math.degrees(math.atan2(dx, dy))
+    a = math.degrees(math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
+    e = 180 - math.degrees(math.acos((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)))
+    return th - a, e
+
+
+def plant(p, Hf, ct, floor_u):
+    """Resolve o joelho da perna da frente para o pé ficar apoiado no chão."""
+    Kf = tn._pt(*Hf, ct, 165)
+    phi = math.degrees(math.acos(cl((floor_u - 22 - Kf[1]) / 160, -1, 1)))
+    return min(0, phi - ct)
+
+
+def kpose(tr, cf, ct, fn, ff):
+    """Pose ajoelhada da referência: joelho de trás na almofada, canela de trás no banco, pé da frente plantado,
+    mãos na coxa/joelho da frente por cinemática inversa (cotovelo só dobra para a frente)."""
+    p = dict(tronco=tr, coxa_f=cf, joelho_f=SH - cf, coxa_t=ct, joelho_t=0, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
+    K = tn._pt(210, 511, cf, 165); FLu = K[1] + 32
+    p['joelho_t'] = plant(p, (196, 499), ct, FLu)
+    g = fk(p)
+    def on(f): return (g['Hf'][0] + (g['Kf'][0] - g['Hf'][0]) * f, g['Hf'][1] + (g['Kf'][1] - g['Hf'][1]) * f - 22)
+    p['ombro_f'], p['cotovelo_f'] = ik(g['Sn'], on(fn))
+    p['ombro_t'], p['cotovelo_t'] = ik(g['Sf'], on(ff))
+    return p, K, FLu
+
+
+KP = {  # (tronco, coxa de trás, coxa da frente, mão perto, mão longe) — copiadas dos quadros da referência
+    'up': (0, -14, 80, 0.38, 0.28), 'lean': (30, -8, 76, 0.96, 0.86), 'tall': (-3, -12, 80, 0.4, 0.3),
+    'arch': (-14, -24, 84, 0.42, 0.32), 'hands': (18, -10, 78, 1.0, 0.92), 'chest': (2, -14, 80, 0.98, 0.9),
+    'cta': (16, -10, 78, 1.0, 0.92)}
+
+
+def kblend(tau, keys):
+    """keys = [(tau, nome)], transição com antecipação + overshoot."""
+    i = 0
+    while i + 1 < len(keys) and keys[i + 1][0] <= tau: i += 1
+    a = KP[keys[max(0, i - 1)][1]]; b = KP[keys[i][1]]
+    u = eiob((tau - keys[i][0]) / 0.5) if i > 0 else 1
+    return [x + (y - x) * u for x, y in zip(a, b)]
+
+
+def tia_g(t, n, vista, p, s, tx, ty, extra='', mirror=None):
+    a = MOUTH[n] if n < len(MOUTH) else None
+    expr = 'satisfeita' if blink(t) else 'feliz'
+    if vista == 'lado': _MO[0] = a; svg = tn.tia_svg('lado', p, expr)
+    else: svg = tn.tia_svg(vista, p, expr, abertura=a)
+    inner = svg[svg.index('<g stroke-linecap'):svg.rindex('</svg>')]
+    g = f'<g transform="translate({tx:.1f},{ty:.1f}) scale({s:.4f})">{inner}{extra}</g>'
+    if mirror is not None: g = f'<g transform="translate({mirror:.1f},0) scale(-1,1) translate({-mirror:.1f},0)">{g}</g>'
+    return g
+
+
+# ------------------------------------------------------------ anatomia (raio-X), em unidades da skill
+CR, CRD, DISC = '#F3E6C8', '#B99D6E', '#8CC8F0'
+def _ln(P, Q, w, c, op=1, cap='round', dash=''):
+    return (f'<line x1="{P[0]:.1f}" y1="{P[1]:.1f}" x2="{Q[0]:.1f}" y2="{Q[1]:.1f}" stroke="{c}" stroke-width="{w:.1f}" '
+            f'stroke-linecap="{cap}" opacity="{op:.2f}"{dash}/>')
+def _pa(pts):
+    d = f'M{pts[0][0]:.1f},{pts[0][1]:.1f}'
+    for i in range(1, len(pts) - 1):
+        m = ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
+        d += f' Q{pts[i][0]:.1f},{pts[i][1]:.1f} {m[0]:.1f},{m[1]:.1f}'
+    return d + f' L{pts[-1][0]:.1f},{pts[-1][1]:.1f}'
+def bone(P, Q, w, r0=0, r1=0):
+    s = _ln(P, Q, w + 6, CRD) + _ln(P, Q, w, CR)
+    for R, r in ((P, r0), (Q, r1)):
+        if r: s += f'<circle cx="{R[0]:.1f}" cy="{R[1]:.1f}" r="{r}" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'
+    return s
+def _spl(pts, n=36):
+    """Curva suave (Catmull-Rom) pelos pontos."""
+    P = [pts[0]] + list(pts) + [pts[-1]]; out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n // (len(P) - 3) + 1):
+            u = k / (n // (len(P) - 3) + 1)
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u * u
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u ** 3) for j in (0, 1)))
+    return out + [pts[-1]]
+def mus(pts, w, c='#E8263A', op=1.0, dark='#8E0F1C'):
+    """Músculo fusiforme (barriga no meio, tendões finos nas pontas) com estrias claras e contorno escuro."""
+    q = _spl(pts); N = len(q); L_, R_, mid = [], [], []
+    for i in range(N):
+        a, b = q[max(0, i - 1)], q[min(N - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; nx, ny = -dy / d, dx / d
+        u = i / (N - 1); hw = w * 0.5 * (0.18 + 0.82 * math.sin(math.pi * u) ** 0.8)
+        L_.append((q[i][0] + nx * hw, q[i][1] + ny * hw)); R_.append((q[i][0] - nx * hw, q[i][1] - ny * hw)); mid.append((nx, ny, hw))
+    poly = ' '.join(f'{x:.1f},{y:.1f}' for x, y in L_ + R_[::-1])
+    st = ''
+    for f in (-0.45, 0, 0.45):
+        pl = ' '.join(f'{q[i][0]+mid[i][0]*mid[i][2]*f:.1f},{q[i][1]+mid[i][1]*mid[i][2]*f:.1f}' for i in range(2, N - 2))
+        st += f'<polyline points="{pl}" fill="none" stroke="#FF9A9A" stroke-opacity="0.75" stroke-width="{max(1.5, w*0.07):.1f}" stroke-linecap="round"/>'
+    return (f'<g opacity="{op:.2f}"><polygon points="{poly}" fill="{c}" stroke="{dark}" stroke-width="3.5" stroke-linejoin="round"/>{st}'
+            f'<polygon points="{poly}" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1.5" stroke-linejoin="round"/></g>')
+def V(P, u, k): return (P[0] + u[0] * k, P[1] + u[1] * k)
+def VV(P, u, a, n, b): return (P[0] + u[0] * a + n[0] * b, P[1] + u[1] * a + n[1] * b)
+
+
+def pelvis_spine(g, spine=True):
+    T = g['T']; s = ''
+    if spine:
+        for k in range(5):
+            y = -84 - 25 * k
+            c = [T(-38, y), T(-14, y), T(-14, y - 17), T(-38, y - 17)]
+            s += f'<polygon points="{" ".join(f"{x:.1f},{yy:.1f}" for x, yy in c)}" fill="{CR}" stroke="{CRD}" stroke-width="3" stroke-linejoin="round"/>'
+            s += _ln(T(-38, y - 20), T(-14, y - 20), 5, DISC)
+            s += _ln(T(-40, y - 8), T(-56, y - 4), 7, CR) + _ln(T(-40, y - 8), T(-56, y - 4), 2, CRD)
+    sac = [T(-36, -60), T(-50, -26), T(-46, 2), T(-30, -8), T(-24, -56)]
+    il = [T(-34, -14), T(-44, -50), T(-30, -84), T(0, -92), T(28, -76), T(36, -48), T(24, -30), T(16, -8), T(6, 16), T(-12, 22), T(-24, 8)]
+    s += f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in sac)}" fill="#E5D3AA" stroke="{CRD}" stroke-width="3" stroke-linejoin="round"/>'
+    s += f'<path d="{_pa(il + [il[0]])} Z" fill="{CR}" stroke="{CRD}" stroke-width="3.5" stroke-linejoin="round"/>'
+    s += f'<ellipse cx="{T(4,-2)[0]:.1f}" cy="{T(4,-2)[1]:.1f}" rx="11" ry="13" fill="#D9C49A"/>'
+    s += f'<circle cx="{T(-6,10)[0]:.1f}" cy="{T(-6,10)[1]:.1f}" r="6" fill="#0A1C54" opacity="0.5"/>'
+    return s
+
+
+def xray(p, a, parts='all', green=False):
+    """Raio-X da perna de trás (joelho na almofada, pé no banco): pelve, coluna, fêmur, patela, tíbia, fíbula,
+    pé e músculos (psoas, ilíaco, reto femoral, vasto, glúteo, posteriores, panturrilha, tibial)."""
+    if a <= 0.01: return ''
+    g = fk(p); T = g['T']; H, K, A = g['H'], g['K'], g['A']
+    cf = math.radians(p['coxa_f']); u = (math.sin(cf), math.cos(cf)); nn = (math.cos(cf), -math.sin(cf))
+    cs = math.radians(p['coxa_f'] + p['joelho_f']); us = (math.sin(cs), math.cos(cs)); ns = (math.cos(cs), -math.sin(cs))
+    ca = p['coxa_f'] + p['joelho_f']; inc = ca if ca < -100 else max(-20, min(20, ca * 0.35))
+    th = math.radians(-inc); td = (math.cos(th), math.sin(th)); tp = (-td[1], td[0])
+    full = parts == 'all'
+    cx, cy = T(-4, -62)
+    s = f'<g opacity="{min(1, a):.2f}">'
+    s += (f'<g opacity="0.62"><ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{86*a:.1f}" ry="{128*a:.1f}" fill="#0A1C54" transform="rotate({p["tronco"]:.1f} {cx:.1f} {cy:.1f})"/>'
+          + ((_ln(H, K, 118 * a, '#0A1C54') + _ln(K, A, 92 * a, '#0A1C54') + _ln(A, V(A, td, 55), 52 * a, '#0A1C54')) if full else '') + '</g>')
+    s += pelvis_spine(g)
+    s += bone(V(H, u, 8), V(K, u, -10), 17, 15, 16)                                  # fêmur
+    s += f'<circle cx="{VV(H,u,16,nn,-15)[0]:.1f}" cy="{VV(H,u,16,nn,-15)[1]:.1f}" r="11" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'
+    if full:
+        P = VV(K, u, 0, nn, 27); s += f'<ellipse cx="{P[0]:.1f}" cy="{P[1]:.1f}" rx="10" ry="13" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'   # patela
+        s += bone(VV(K, us, 12, ns, 6), V(A, us, -8), 15, 13, 9)                          # tíbia
+        s += bone(VV(K, us, 24, ns, -12), VV(A, us, -14, ns, -8), 7)                       # fíbula
+        s += f'<circle cx="{V(A,td,4)[0]:.1f}" cy="{V(A,td,4)[1]:.1f}" r="10" fill="{CR}" stroke="{CRD}" stroke-width="3"/>'
+        s += bone(VV(A, td, -16, tp, 6), VV(A, td, -4, tp, 8), 12)                          # calcâneo
+        for k in (-7, 0, 7): s += bone(VV(A, td, 18, tp, k * 0.6), VV(A, td, 52, tp, k), 5)  # metatarsos
+    R, G = ('#22AA64', '#0E5E35') if green else ('#E8263A', '#8E0F1C')
+    if full:
+        s += mus([VV(H, u, 40, nn, 0), V(K, u, -26)], 40, '#C81E2E', 0.8)                      # vasto
+        s += mus([T(-46, -52), T(-48, -4), VV(H, u, 46, nn, -24)], 30, '#C81E2E', 0.85)          # glúteo
+        s += mus([T(-10, 20), VV(H, u, 70, nn, -26), VV(K, u, -14, nn, -22)], 18, '#C81E2E', 0.85)  # posteriores
+        s += mus([VV(K, us, 14, ns, -18), VV(K, us, 62, ns, -30), VV(K, us, 112, ns, -14)], 24, '#C81E2E', 0.85)  # panturrilha
+        s += mus([VV(K, us, 18, ns, 15), VV(A, us, -18, ns, 11)], 11, '#C81E2E', 0.9)          # tibial anterior
+    s += mus([T(12, -70), T(24, -34), VV(H, u, 32, nn, -4)], 12, R, 0.95, G)                   # ilíaco
+    s += mus([T(-22, -186), T(-4, -124), T(20, -44), VV(H, u, 34, nn, -6)], 16, R, 1, G)       # psoas
+    s += mus([T(30, -30), VV(H, u, 44, nn, 26), VV(H, u, 118, nn, 30), VV(K, u, -2, nn, 24)], 19, R, 1, G)  # reto femoral
+    return s + '</g>'
+
+
+def mus_only(p, a, which=('psoas', 'reto'), color='#E8263A', dark='#8E0F1C', w=1.0):
+    if a <= 0.01: return ''
+    g = fk(p); T = g['T']; H, K = g['H'], g['K']
+    cf = math.radians(p['coxa_f']); u = (math.sin(cf), math.cos(cf)); nn = (math.cos(cf), -math.sin(cf))
+    s = f'<g opacity="{min(1,a):.2f}">'
+    if 'psoas' in which: s += mus([T(-22, -186), T(-4, -124), T(20, -44), VV(H, u, 34, nn, -6)], 14 * w, color, 1, dark)
+    if 'reto' in which: s += mus([T(30, -30), VV(H, u, 44, nn, 26), VV(H, u, 118, nn, 30), VV(K, u, -2, nn, 24)], 16 * w, color, 1, dark)
+    if 'gluteo' in which: s += mus([T(-46, -56), T(-52, -10), VV(H, u, 40, nn, -26)], 34 * w, color, 1, dark)
+    if 'abd' in which: s += mus([T(46, -40), T(50, -100), T(44, -160)], 20 * w, color, 1, dark)
+    return s + '</g>'
+
+
+def arrow_curve(P, r, a0, a1, a, color='#FFFFFF'):
+    if a <= 0.01: return ''
+    x0, y0 = P[0] + r * math.cos(math.radians(a0)), P[1] + r * math.sin(math.radians(a0))
+    x1, y1 = P[0] + r * math.cos(math.radians(a1)), P[1] + r * math.sin(math.radians(a1))
+    ang = math.radians(a1 + (90 if a1 > a0 else -90)); hx, hy = math.cos(ang), math.sin(ang)
+    return (f'<g opacity="{a:.2f}" fill="none" stroke="{color}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">'
+            f'<path d="M{x0:.1f},{y0:.1f} A{r},{r} 0 0 {1 if a1 > a0 else 0} {x1:.1f},{y1:.1f}"/>'
+            f'<path d="M{x1-14*hx+9*hy:.1f},{y1-14*hy-9*hx:.1f} L{x1:.1f},{y1:.1f} L{x1-14*hx-9*hy:.1f},{y1-14*hy+9*hx:.1f}"/></g>')
+
+
+def arrow_line(P, Q, a, color='#FFFFFF', w=6):
+    if a <= 0.01: return ''
+    dx, dy = Q[0] - P[0], Q[1] - P[1]; L = math.hypot(dx, dy) or 1; ux, uy = dx / L, dy / L
+    return (f'<g opacity="{a:.2f}" stroke="{color}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" fill="none">'
+            f'<path d="M{P[0]:.1f},{P[1]:.1f} L{Q[0]:.1f},{Q[1]:.1f}"/>'
+            f'<path d="M{Q[0]-16*ux+11*uy:.1f},{Q[1]-16*uy-11*ux:.1f} L{Q[0]:.1f},{Q[1]:.1f} L{Q[0]-16*ux-11*uy:.1f},{Q[1]-16*uy+11*ux:.1f}"/></g>')
+
+
+def win(tau, a, b, fi=0.25, fo=0.25):
+    if tau < a or tau > b: return 0.
+    return min(eob((tau - a) / fi, 1.0), 1 - eio((tau - (b - fo)) / fo) if tau > b - fo else 1)
+
+
+# ------------------------------------------------------------ tempo: narração -> referência
+TMAP = [(0, 0), (1.22, 1.0), (2.64, 2.1), (4.56, 3.4), (6.45, 4.35), (7.62, 4.79), (7.7, 4.85), (9.72, 6.1), (11.4, 8.4),
+        (11.84, 8.88), (11.86, 8.95), (13.9, 13.9), (13.95, 14.0), (14.54, 14.5), (15.58, 15.2), (16.44, 15.8),
+        (18.16, 16.3), (19.6, 17.7), (20.5, 18.2), (21.54, 19.1), (22.4, 19.7), (24.98, 23.25), (25.0, 27.8),
+        (26.56, 28.5), (28.68, 29.8), (30.1, 31.0), (30.98, 31.6), (31.46, 32.9), (32.8, 33.85), (32.82, 37.9),
+        (34.36, 40.9), (34.38, 33.9), (36.02, 36.2), (38.2, 37.4), (38.22, 42.4), (39.64, 43.1), (42.48, 44.5),
+        (43.2, 45.4), (44.32, 46.1), (45.6, 46.85), (45.62, 53.0), (46.48, 53.6), (47.16, 53.9), (48.28, 55.0),
+        (48.3, 59.6), (49.7, 62.1), (50.96, 62.7), (52.58, 63.9), (53.38, 64.4), (55.58, 66.25), (55.6, 55.0),
+        (57.12, 56.3), (62.6, 58.95), (62.62, 66.33), (65.22, 68.4), (66.2, 71.05), (66.22, 71.15), (80.0, 73.8)]
+def tau_of(t):
+    for (a, x), (b, y) in zip(TMAP[:-1], TMAP[1:]):
+        if a <= t < b: return x + (y - x) * (t - a) / (b - a)
+    return TMAP[-1][1]
+def t_of(tau, lo=0., hi=None):
+    hi = hi or T_END
+    for n in range(int(lo * FPS), int(hi * FPS) + 1):
+        if tau_of(n / FPS) >= tau: return n / FPS
+    return hi
+
+
+# ------------------------------------------------------------ planos (tempos da referência)
+# câmera: (tau, zoom, x da âncora na tela [fração], y da âncora [fração]) — medidos quadro a quadro na referência
+SHOTS = [
+    dict(a=0, b=4.8, kind='k', mir=False, poses=[(0, 'up')], cam=[(0, 1, .396, .795), (0.3, 1.9, .30, .833), (0.6, 1.9, .33, .836),
+         (0.9, 1.9, .36, .873), (1.2, 1.9, .37, .903), (1.5, 1.64, .40, .861), (1.8, 1.1, .39, .79), (3.0, 1.05, .38, .775),
+         (3.4, 1.38, .28, .80), (4.8, 1.38, .28, .805)]),
+    dict(a=4.8, b=8.9, kind='desk', cam=[(4.8, 1, .66, .775), (6.2, 1, .66, .775), (6.5, 1.05, .64, .775), (7.0, 1.18, .62, .75),
+         (7.5, 1.27, .62, .73), (8.9, 1.27, .62, .73)]),
+    dict(a=8.9, b=13.97, kind='stand', cam=[(8.9, 1, .5, .92), (10.6, 1, .5, .93), (10.9, 1.45, .47, 1.21), (12.2, 1.45, .47, 1.21),
+         (12.5, 1.5, .48, 1.22), (12.85, 1.0, .5, .92), (13.97, 1.0, .5, .92)]),
+    dict(a=13.97, b=19.43, kind='k', mir=False, poses=[(0, 'up')], cam=[(14.0, .67, .31, .772), (14.35, 2.7, .47, .64),
+         (15.6, 2.7, .47, .646), (15.9, 2.3, .5, .69), (16.2, 2.0, .53, .737), (16.5, 1.83, .5, .756), (17.4, 1.83, .5, .767),
+         (18.0, 1.83, .49, .767), (18.3, 2.2, -.6, .72), (18.6, 2.2, -.6, .677), (19.43, 2.2, -.62, .674)]),
+    dict(a=19.43, b=20.6, kind='k', mir=False, poses=[(0, 'up'), (19.85, 'lean')], cam=[(19.45, 1.5, .17, .77), (19.8, 1.3, .24, .772), (20.6, 1.3, .24, .772)]),
+    dict(a=20.6, b=23.3, kind='k', mir=True, poses=[(0, 'lean')], cam=[(20.6, 1.25, .62, .773), (23.3, 1.25, .62, .776)]),
+    dict(a=27.8, b=42.37, kind='k', mir=True, poses=[(0, 'lean'), (32.0, 'tall'), (37.9, 'arch'), (40.9, 'tall')],
+         cam=[(27.8, .95, .65, .783), (28.5, 1.0, .6, .78), (29.0, 1.07, .55, .775), (30.0, 1.19, .58, .77), (30.5, 1.19, .62, .768),
+              (31.0, 1.15, .68, .769), (31.5, 1.15, .66, .772), (32.0, 1.15, .58, .775), (33.0, 1.1, .62, .78), (33.5, 1.07, .65, .78),
+              (34.0, 1.07, .65, .778), (34.5, 1.12, .6, .775), (35.0, 1.33, .6, .772), (36.0, 1.33, .56, .769), (36.5, 1.17, .6, .772),
+              (37.5, 1.17, .6, .777), (38.0, 1.31, .6, .776), (38.5, 1.38, .52, .777), (39.5, 1.38, .52, .773), (40.0, 1.6, .52, .773),
+              (40.5, 1.6, .52, .77), (41.0, 1.4, .55, .77), (41.5, 1.1, .55, .774), (42.37, 1.1, .55, .777)]),
+    dict(a=42.37, b=46.9, kind='k', mir=False, poses=[(0, 'up'), (44.9, 'hands'), (45.9, 'chest')],
+         cam=[(42.4, 1.0, .3, .777), (43.0, 1.05, .3, .778), (43.5, 1.17, .28, .781), (44.0, 1.17, .25, .78), (44.5, 1.26, .2, .778),
+              (45.0, 1.38, .2, .775), (45.5, 1.3, .22, .772), (46.9, 1.3, .22, .769)]),
+    dict(a=53.0, b=59.0, kind='k', mir=False, poses=[(0, 'tall')], cam=[(53.0, 1.02, .3, .777), (53.5, 1.07, .32, .778), (54.0, 1.17, .28, .778),
+         (54.5, 1.26, .3, .778), (55.5, 1.29, .3, .777), (56.0, 1.43, .3, .772), (59.0, 1.5, .3, .773)]),
+    dict(a=59.0, b=66.3, kind='seat', cam=[(59.0, 1, .36, .656), (61.8, 1, .36, .656), (62.4, 1.08, .35, .667), (62.9, 1.5, .02, .68), (66.3, 1.5, .02, .684)]),
+    dict(a=66.3, b=74.0, kind='k', mir=False, poses=[(0, 'cta')], cam=[(66.33, 2.0, .12, .852), (67.5, 1.8, .1, .84), (68.0, 1.6, .08, .834),
+         (68.5, 1.45, .12, .832), (69.0, 1.25, .25, .823), (69.5, .95, .33, .813), (70.0, .8, .35, .804), (70.5, .73, .35, .8),
+         (71.1, .68, .33, .78), (74.0, .68, .33, .78)]),
+]
+ANCH = {'k': (151, 1536), 'desk': (713, 1488), 'stand': (540, 1766), 'seat': (302, 1260)}
+
+
+def offy(sy):
+    """Sobe o quadro só o necessário para o chão ficar acima da faixa da legenda (planos fechados quase não sobem)."""
+    return cl(sy * H - 1290, 0, OFF)
+
+
+def shot_at(tau):
+    for s in SHOTS:
+        if s['a'] <= tau < s['b']: return s
+    return SHOTS[-1]
+
+
+def camk(sh, tau):
+    c = sh['cam']; i = 0
+    while i + 1 < len(c) and c[i + 1][0] <= tau: i += 1
+    if i + 1 >= len(c) or tau <= c[0][0]: return c[min(i, len(c) - 1)][1:]
+    a, b = c[i], c[i + 1]; u = eio((tau - a[0]) / (b[0] - a[0]))
+    return tuple(x + (y - x) * u for x, y in zip(a[1:], b[1:]))
+
+
+def world_to_screen(sh, tau, x, y):
+    k, sx, sy = camk(sh, tau); AX, AY = ANCH[sh['kind']]
+    return sx * W + (x - AX) * k, sy * H + (y - AY) * k - offy(sy)
+
+
+# ------------------------------------------------------------ cenários (tons de azul, formas da referência)
+def mat(x0, x1, y):
+    return f'<rect x="{x0}" y="{y}" width="{x1-x0}" height="16" rx="8" fill="#4B4FD6" stroke="#0A1C54" stroke-width="3"/>'
+
+
+def box_couch(rx, top, floor):
+    h = floor - top
+    return (f'<rect x="{rx-2600:.0f}" y="{top:.0f}" width="2600" height="{h-16:.0f}" rx="14" fill="#3557B8" stroke="#0A1C54" stroke-width="6"/>'
+            f'<rect x="{rx-2600:.0f}" y="{top:.0f}" width="2600" height="{h*0.14:.0f}" rx="12" fill="#5578D2" stroke="#0A1C54" stroke-width="6"/>'
+            f'<line x1="{rx-2600:.0f}" y1="{top+h*0.32:.0f}" x2="{rx-8:.0f}" y2="{top+h*0.32:.0f}" stroke="#2A4699" stroke-width="5"/>'
+            f'<rect x="{rx-58:.0f}" y="{floor-18:.0f}" width="40" height="18" fill="#0A1C54"/>')
+
+
+def cushion2(cx, top, w):
+    return f'<rect x="{cx-w/2:.1f}" y="{top:.1f}" width="{w:.1f}" height="24" rx="12" fill="#1B2A66" stroke="#0A1C54" stroke-width="4"/><path d="M{cx-w/2+16:.1f},{top+7:.1f} L{cx+w/2-16:.1f},{top+7:.1f}" stroke="#3A4C96" stroke-width="5" stroke-linecap="round"/>'
+
+
+def desk_set():
+    dt, fl = 1066, 1488
+    return (f'<line x1="-400" y1="{fl}" x2="1500" y2="{fl}" stroke="#346ACE" stroke-width="6"/>'
+            f'<rect x="-40" y="{dt}" width="400" height="26" rx="8" fill="#5578D2" stroke="#0A1C54" stroke-width="6"/>'
+            + ''.join(f'<rect x="{x}" y="{dt+20}" width="20" height="{fl-dt-20}" fill="#0A1C54"/>' for x in (40, 316)) +
+            f'<rect x="210" y="{dt-12}" width="150" height="14" rx="5" fill="#C9D8F5" stroke="#0A1C54" stroke-width="3"/>'
+            f'<rect x="214" y="{dt-226}" width="16" height="216" rx="7" fill="#C9D8F5" stroke="#0A1C54" stroke-width="3" transform="rotate(-10 222 {dt-10})"/>'
+            f'<rect x="572" y="1261" width="300" height="24" rx="8" fill="#5578D2" stroke="#0A1C54" stroke-width="6"/>'
+            + ''.join(f'<rect x="{x}" y="1282" width="18" height="{fl-1282}" fill="#0A1C54"/>' for x in (592, 836)) +
+            f'<rect x="832" y="864" width="26" height="{fl-864}" rx="10" fill="#0A1C54"/>')
+
+
+# ------------------------------------------------------------ montagem de um quadro
+S_K = None
+def kneel_scale():
+    global S_K
+    if S_K is None:
+        p, K, FL = kpose(*KP['up'])
+        top = fk(p)['head'][1] - 88
+        S_K = 774 / (FL - top)
+    return S_K
+
+
+def scene2(t, n):
+    tau = tau_of(t); sh = shot_at(tau); kind = sh['kind']
+    k, sx, sy = camk(sh, tau); AX, AY = ANCH[kind]
+    br = math.sin(t * 2 * math.pi * 0.28); bt = beat(t)
+    w, ui, xtra = [], [], ''
+    lab = None
+    if kind == 'k':
+        s = kneel_scale()
+        tr, cf, ct, fn, ff = kblend(tau, sh['poses'])
+        tr += 1.2 * br + 1.5 * bt; cf += 1.5 * br
+        p, K, FL = kpose(tr, cf, ct, fn, ff)
+        tx = AX - s * K[0]; ty = (AY - 20) - s * FL
+        A = (K[0] + 160 * math.sin(math.radians(SH)), K[1] + 160 * math.cos(math.radians(SH)))
+        bx, btop = tx + s * (A[0] + 30), ty + s * (A[1] + 17)
+        wo = [mat(AX - 195, AX + 900, AY), box_couch(bx, btop, AY), cushion2(AX, AY - 22, 108 * s / 1.3)]
+        # sobreposições anatômicas (seguem a pose)
+        if sh['a'] == 0:
+            xtra += xray(p, eob(cl((tau - 0.05) / 0.35), 1.0))
+            ra = win(tau, 0.3, 1.45)
+            if ra:
+                g = fk(p); c = g['T'](-52, -96)
+                xtra += f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{74*ra:.1f}" fill="#E8263A" opacity="{0.42*ra:.2f}" stroke="#E8263A" stroke-width="4"/>'
+                xtra += mus_only(p, ra, ('psoas',), w=1.1)
+        elif sh['a'] in (19.43, 20.6):
+            xtra += mus_only(p, win(tau, 19.9, 23.3), ('psoas', 'reto'))
+            xtra += mus_only(p, win(tau, 22.0, 23.3) * 0.9, ('psoas',), '#22AA64', '#0E5E35', 1.5)
+        elif sh['a'] == 27.8:
+            xtra += mus_only(p, win(tau, 29.9, 33.6), ('gluteo',), '#22AA64', '#0E5E35')
+            xtra += mus_only(p, win(tau, 31.2, 33.6), ('abd',), '#22AA64', '#0E5E35')
+            g = fk(p)
+            xtra += arrow_curve(g['T'](-20, 10), 70, 200, 130, win(tau, 32.0, 33.3))
+            xtra += mus_only(p, win(tau, 33.9, 41.2), ('psoas', 'reto'))
+            ca_ = win(tau, 40.3, 41.2)
+            if ca_: xtra += arrow_line(g['T'](-70, -150), g['T'](-70, -110), ca_) + arrow_line(g['T'](-70, -20), g['T'](-70, -60), ca_)
+            xs = win(tau, 38.3, 41.4)
+            if xs:
+                hx_, hy_ = g['head']
+                ui.append(('xicon', (hx_ + 95, hy_ - 40), xs))
+        elif sh['a'] == 53.0:
+            xtra += mus_only(p, win(tau, 55.3, 59.0), ('psoas', 'reto'), w=0.7)
+        elif sh['a'] == 66.3:
+            pass
+        wo.append(tia_g(t, n, 'lado', p, s, tx, ty, xtra))
+        body = ''.join(wo)
+        if sh.get('mir'): body = f'<g transform="translate({AX},0) scale(-1,1) translate({-AX},0)">{body}</g>'
+        w.append(body)
+        # posição de itens de UI presos ao corpo
+        def to_scr(P):
+            X, Y = tx + s * P[0], ty + s * P[1]
+            if sh.get('mir'): X = 2 * AX - X
+            return world_to_screen(sh, tau, X, Y)
+        for it in [u for u in ui if isinstance(u, tuple)]:
+            ui.remove(it); X, Y = to_scr(it[1]); ui.append(icon_check(X, Y, it[2] * 0.9, ok=False))
+    elif kind == 'desk':
+        s, FLu = 1.37, 700
+        tr = 12 + br + 1.5 * bt
+        p = dict(tronco=tr, coxa_f=86, joelho_f=-72, coxa_t=84, joelho_t=-70, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
+        tx, ty = 713 - 200 * s, 1488 - FLu * s
+        g = fk(p); typ = 6 * math.sin(t * 19) if tau < 6.4 else 0
+        tgt = ((2 * 713 - 330 - tx) / s, (1046 + typ - ty) / s)
+        p['ombro_f'], p['cotovelo_f'] = ik(g['Sn'], tgt)
+        p['ombro_t'], p['cotovelo_t'] = ik(g['Sf'], (tgt[0] - 10, tgt[1] - 4 - typ / s))
+        a = win(tau, 6.2, 8.95)
+        xtra = xray(p, a, parts='hip') if a else ''
+        w.append(desk_set()); w.append(f'<ellipse cx="713" cy="1494" rx="160" ry="12" fill="#0A1C54" opacity="0.22"/>')
+        w.append(tia_g(t, n, 'lado', p, s, tx, ty, xtra, mirror=713))
+    elif kind == 'stand':
+        s = 1.66
+        arch = eiob((tau - 9.3) / 1.2)
+        p = dict(tronco=2 - 8 * arch + br, coxa_f=5 + 3 * arch, joelho_f=0, coxa_t=-3 + 3 * arch, joelho_t=0,
+                 ombro_f=4 + 2 * br, cotovelo_f=14, ombro_t=-6, cotovelo_t=14)
+        tx, ty = 540 - 200 * s, 1766 - 850 * s
+        g = fk(p); T = g['T']
+        pa = win(tau, 8.95, 14.0, 0.5)
+        xtra = ''
+        if pa:
+            hp = T(-4, -30); xtra += f'<g opacity="{pa*0.95:.2f}" transform="translate({hp[0]:.1f},{hp[1]:.1f}) scale(1.55) translate({-hp[0]:.1f},{-hp[1]:.1f})">{pelvis_spine(g, spine=False)}</g>'
+            la = win(tau, 9.4, 14.0)
+            P1, P2 = T(40, -52), T(-52, -60)
+            xtra += _ln((P1[0] + (P1[0] - P2[0]) * 0.3, P1[1] + (P1[1] - P2[1]) * 0.3), (P2[0] - (P1[0] - P2[0]) * 0.3, P2[1] - (P1[1] - P2[1]) * 0.3), 4, '#FFFFFF', la, dash=' stroke-dasharray="12 9"')
+            xtra += arrow_curve(T(-6, -40), 78, 150, 215, win(tau, 9.4, 10.9))
+            xtra += mus_only(p, win(tau, 9.4, 14.0), ('reto',), w=0.8)
+            ar = win(tau, 10.4, 14.0)
+            if ar:
+                for k_, r_ in enumerate((60, 84)):
+                    c = T(-40, -100)
+                    xtra += f'<path d="M{c[0]-r_*0.5:.1f},{c[1]-r_*0.85:.1f} Q{c[0]-r_*1.05:.1f},{c[1]:.1f} {c[0]-r_*0.5:.1f},{c[1]+r_*0.85:.1f}" fill="none" stroke="#E8263A" stroke-width="6" stroke-linecap="round" opacity="{ar:.2f}"/>'
+            gl = win(tau, 12.4, 14.0)
+            if gl:
+                c = T(-40, -100)
+                xtra += f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{95*gl:.1f}" fill="#E8263A" opacity="{0.4*gl:.2f}"/>'
+        w.append(f'<line x1="-400" y1="1766" x2="1500" y2="1766" stroke="#346ACE" stroke-width="6"/><ellipse cx="540" cy="1772" rx="150" ry="14" fill="#0A1C54" opacity="0.22"/>')
+        w.append(tia_g(t, n, 'lado', p, s, tx, ty, xtra, mirror=540))
+    else:  # seat
+        s, FLu = 1.29, 565
+        lift = 0.
+        if t >= 50.96:
+            ph = ((t - 50.96) / 1.1) % 1
+            lift = eob(ph / 0.35, 1.0) if ph < 0.35 else (1 if ph < 0.6 else 1 - eio((ph - 0.6) / 0.4))
+        tr = -17 + 1.2 * br
+        p = dict(tronco=tr, coxa_f=88 + 13 * lift, joelho_f=0, coxa_t=118, joelho_t=0, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
+        p['joelho_t'] = plant(p, (196, 499), 118, FLu)
+        g = fk(p); kf = (g['Kf'][0] - 8, g['Kf'][1] + 6)
+        p['ombro_f'], p['cotovelo_f'] = ik(g['Sn'], kf); p['ombro_t'], p['cotovelo_t'] = ik(g['Sf'], (kf[0] + 6, kf[1] - 10))
+        tx, ty = 302 - 200 * s, 1260 - FLu * s
+        ga = win(tau, 59.9, 66.3)
+        xtra = mus_only(p, ga, ('reto',), '#22AA64', '#0E5E35', 1.3)
+        w.append(mat(-40, 950, 1260)); w.append(tia_g(t, n, 'lado', p, s, tx, ty, xtra))
+        if t >= 50.96 or tau >= 59.0:
+            A = g['A']; X, Y = tx + s * A[0], ty + s * A[1]
+            aa = 0.6 + 0.4 * math.sin(t * 6)
+            w.append(arrow_line((X + 50, Y - 10), (X + 50, Y - 120), aa * win(tau, 59.0, 66.3), '#22AA64', 9))
+    # câmera aplicada ao mundo
+    cam_t = f'translate({sx*W - AX*k:.1f},{sy*H - AY*k - offy(sy):.1f}) scale({k:.4f})'
+    world = f'<g transform="{cam_t}">{"".join(w)}</g>'
+    ui = [u for u in ui if isinstance(u, str)]
+    ui += ui2(t, tau, sh)
+    return world, ''.join(ui)
+
+
+LABELS = [  # (tau0, tau1, texto, cor) — mesmas posições/tempos dos rótulos da referência
+    (5.0, 6.9, 'Sentada o dia todo', '#E8263A'), (7.3, 8.9, 'Flexores encurtam', '#E8263A'), (9.0, 10.4, 'Pelve inclina', '#E8263A'),
+    (10.5, 12.4, 'Lombar arqueia', '#E8263A'), (12.45, 13.95, 'Tensão na lombar', '#E8263A'), (14.0, 15.75, 'Almofada perto do sofá', '#2A69DF'),
+    (15.8, 18.1, 'Canela contra o sofá', '#2A69DF'), (18.2, 19.4, 'Outro pé à frente', '#2A69DF'), (19.7, 23.3, '20 segundos cada lado', '#2A69DF'),
+    (28.9, 29.85, '30 segundos cada lado', '#2A69DF'), (29.9, 31.0, 'Contraia os glúteos', '#22AA64'), (31.05, 32.85, 'Ative o abdômen', '#22AA64'),
+    (32.9, 33.9, 'Tronco ereto', '#22AA64'), (35.9, 37.4, 'Frente do quadril e coxa', '#E8263A'), (37.9, 40.95, 'Não arqueie a lombar', '#E8263A'),
+    (43.3, 44.45, '45 segundos cada lado', '#2A69DF'), (44.5, 45.95, 'Mãos no joelho da frente', '#2A69DF'), (46.0, 46.9, 'Peito erguido', '#2A69DF'),
+    (53.9, 55.0, '+ Fortalecimento', '#2A69DF'), (55.0, 56.6, 'Alongar ajuda', '#22AA64'), (56.6, 59.0, 'Fortalecer é importante', '#E8263A'),
+    (59.6, 62.6, 'Fortaleça os flexores', '#22AA64'), (62.7, 64.3, 'Levante alguns centímetros', '#22AA64'), (64.35, 66.3, '10 a 15 vezes por lado', '#2A69DF'),
+    (67.4, 69.3, 'Mais um vídeo da Tia', '#5A6478'), (69.35, 71.1, 'Um exercício por dia', '#22AA64')]
+
+
+def ui2(t, tau, sh):
+    u = []
+    for a, b, txt, c in LABELS:
+        if a <= tau <= b:
+            u.append(pill(540, 1560, txt.upper(), c, sc=popk(tau, a, 0.22), op=fade(tau, b - 0.18, 0.18)))
+    # calendário e semana
+    def cal(day, a, b, x=930, y=380, flip=None):
+        if not (a <= tau <= b): return ''
+        sc = popk(tau, a, 0.3) * fade(tau, b - 0.25, 0.25)
+        return (f'<g opacity="{fade(tau, b-0.25, 0.25):.2f}" transform="translate({x},{y}) scale({max(0.01,sc):.3f}) rotate({4*math.sin(t*1.3):.1f})">'
+                f'<rect x="-82" y="-80" width="164" height="168" rx="20" fill="#FFFFFF" stroke="#0A1C54" stroke-width="6"/>'
+                f'<path d="M-82,-38 L-82,-60 Q-82,-80 -62,-80 L62,-80 Q82,-80 82,-60 L82,-38 Z" fill="#E8263A" stroke="#0A1C54" stroke-width="6"/>'
+                f'<text x="0" y="-48" font-family="Inter" font-weight="700" font-size="30" fill="#FFF" text-anchor="middle">DIA</text>'
+                f'<circle cx="-44" cy="-84" r="9" fill="#0A1C54"/><circle cx="44" cy="-84" r="9" fill="#0A1C54"/>'
+                f'<text x="0" y="64" font-family="Inter" font-weight="700" font-size="96" fill="#0A1C54" text-anchor="middle">{day}</text></g>')
+    if 2.4 <= tau < 4.4 and sh['a'] == 0:
+        u.append(cal(max(1, min(30, int(1 + (tau - 2.4) / 1.1 * 29))), 2.4, 4.4))
+    u.append(cal(1, 4.4, 6.9) if (sh['a'] in (0, 4.8)) else '')
+    for a, b, d, wk in ((27.8, 30.6, 8, 2), (42.4, 45.0, 15, 3), (53.0, 55.4, 22, 4)):
+        if a <= tau <= b: u.append(cal(d, a, b))
+    for a, b, wk in ((4.4, 6.9, 1), (27.8, 30.6, 2), (42.4, 45.0, 3), (53.0, 55.4, 4)):
+        if a <= tau <= b and (wk != 1 or sh['a'] in (0, 4.8)):
+            u.append(pill(165, 330, f'SEMANA {wk}', '#F07918', sc=popk(tau, a, 0.25), op=fade(tau, b - 0.25, 0.25), size=38, font=ImageFont.truetype(FONT, 38), h=72))
+    # cronômetros (contando como na referência)
+    for a, b, secs, x, y in ((19.7, 23.3, 20, 540, 400), (28.9, 31.0, 30, 905, 640), (43.4, 46.0, 45, 160, 560)):
+        if a <= tau <= b:
+            v = int(cl((tau - a) / (b - a - 0.3)) * secs); uu = v / secs
+            ex, ey = 70 * math.sin(uu * 2 * math.pi), -70 * math.cos(uu * 2 * math.pi)
+            arc = f'<path d="M0,-70 A70,70 0 {1 if uu > .5 else 0} 1 {ex:.1f},{ey:.1f}" fill="none" stroke="#FFC83B" stroke-width="14" stroke-linecap="round"/>' if uu > 0.01 else ''
+            sc = popk(tau, a, 0.25); op = fade(tau, b - 0.2)
+            u.append(f'<g opacity="{op:.2f}" transform="translate({x},{y}) scale({sc:.3f})"><circle r="88" fill="#0A1C54" stroke="#FFF" stroke-width="6"/>'
+                     f'<circle r="70" fill="none" stroke="#2A69DF" stroke-width="14"/>{arc}'
+                     f'<text x="0" y="20" font-family="Inter" font-weight="700" font-size="56" fill="#FFF" text-anchor="middle">{v}s</text></g>')
+    # títulos fixos (estilo)
+    ttl = {0: 'Alongamento do sofá', 4.8: 'Flexores do quadril', 8.9: 'Flexores do quadril', 59.0: 'Elevação de perna'}.get(sh['a'], 'Alongamento do sofá')
+    if t < 62.62: u.append(title(ttl, t, 0.1))
+    # CTA
+    if t >= 62.62:
+        u.append(pill(540, 196, 'SIGA A TIA NASTÁCIA', '#FFC83B', tc='#0A1C54', border='#FFFFFF', size=46, font=ImageFont.truetype(FONT, 46), h=92, sc=popk(t, 62.66)))
+    if tau >= 71.1 and t >= 66.0:
+        a = eio((t - 66.2) / 0.35)
+        on = t >= 66.75
+        cardy = 660 + 60 * (1 - eob((t - 66.2) / 0.4, 1.2))
+        av = tn.cabeca_frente_nova(0, 0, 'feliz', None)
+        u.append(f'<rect width="{W}" height="{H}" fill="#0A1C54" opacity="{0.5*a:.2f}"/>')
+        u.append(f'<g opacity="{a:.2f}" transform="translate(540,{cardy:.1f})">'
+                 f'<rect x="-430" y="-130" width="860" height="260" rx="34" fill="#FFFFFF" stroke="#0A1C54" stroke-width="4"/>'
+                 f'<circle cx="-330" cy="0" r="78" fill="#2A69DF"/><g transform="translate(-330,14) scale(0.72)">{av}</g>'
+                 f'<text x="-220" y="-22" font-family="Inter" font-weight="700" font-size="46" fill="#0B0B13">Tia Nastácia</text>'
+                 f'<text x="-220" y="30" font-family="Inter" font-weight="500" font-size="32" fill="#5A6478">1 exercício por dia · sem academia</text>'
+                 + pill(-100 + 0, 84, 'SEGUINDO ✓'.replace(' ✓', '') if on else 'SEGUIR', '#22AA64' if on else '#2A69DF', size=34, h=62,
+                        sc=1 - 0.1 * math.exp(-(t - 66.75) * 12) if on else 1) + '</g>')
+        if on:
+            hp = popk(t, 66.8, 0.3)
+            u.append(f'<g transform="translate(820,{cardy-60:.0f}) scale({hp:.2f})"><path d="M0,14 C-30,-8 -22,-34 0,-18 C22,-34 30,-8 0,14 Z" fill="#E8263A"/></g>')
+        cu = eio((t - 66.25) / 0.45)
+        if t < 67.6:
+            hx2, hy2 = 900 - 450 * cu, 1100 - 300 * cu + (12 if 66.68 < t < 66.82 else 0)
+            u.append(f'<g transform="translate({hx2:.0f},{hy2:.0f}) rotate(-20) scale(1.4)"><path d="M0,0 L0,-30 Q0,-40 9,-40 Q18,-40 18,-30 L18,-6 L34,-4 Q46,-2 44,12 L40,40 L4,40 Z" fill="#FFF" stroke="#0A1C54" stroke-width="5" stroke-linejoin="round"/></g>')
+    return u
+
+
+CUTS2 = [7.66, 11.85, 13.93, 25.0, 32.81, 34.37, 38.21, 45.61, 48.29, 55.59, 62.61]
 
 
 def frame(n):
     t = n / FPS
-    z, fx, fy, sh = cam(t)
-    sx, sy = sh * math.sin(t * 61), sh * math.cos(t * 47)
-    world, ui = scene(t, n)
-    flash = max([0] + [1 - (t - c) / 0.12 for c in CUTS if 0 <= t - c < 0.12])
+    world, ui = scene2(t, n)
+    flash = max([0] + [1 - (t - c) / 0.1 for c in CUTS2 if 0 <= t - c < 0.1])
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{DEFS}'
            f'<rect width="{W}" height="{H}" fill="url(#bg)"/>'
-           f'<g transform="translate({540+sx:.1f},{960+sy:.1f}) scale({z:.4f}) translate({-fx:.1f},{-fy:.1f})">'
-           f'<rect x="-2000" y="883" width="5000" height="3000" fill="#0A1C54" opacity="0.13"/>'
-           f'<line x1="-2000" y1="883" x2="3000" y2="883" stroke="#346ACE" stroke-width="4"/>{world}</g>'
-           f'{ui}{subtitle(t)}'
-           + (f'<rect width="{W}" height="{H}" fill="#FFFFFF" opacity="{0.22*flash:.2f}"/>' if flash > 0 else '') + '</svg>')
+           f'<rect x="0" y="883" width="{W}" height="{H-883}" fill="#0A1C54" opacity="0.12"/><line x1="0" y1="883" x2="{W}" y2="883" stroke="#346ACE" stroke-width="4"/>'
+           f'{world}{ui}{subtitle(t)}'
+           + (f'<rect width="{W}" height="{H}" fill="#FFFFFF" opacity="{0.18*flash:.2f}"/>' if flash > 0 else '') + '</svg>')
     return subprocess.run(['rsvg-convert', '-f', 'png'], input=svg.encode(), capture_output=True, check=True).stdout
 
 
@@ -667,12 +964,12 @@ def synth_audio():
     def riser(d=0.6): return sweep(300, 1800, d, 10) * np.linspace(0, 1, int(d * SR)) ** 2
     fx = np.zeros(N)
     E = [(0.0, boom(), 1.0), (0.02, whoosh(0.6), 0.5), (1.22, crack(), 0.8), (5.08, pop(), .7), (5.18, pop(), .7), (5.28, pop(), .7),
-         (5.3, ding(2093), .5), (6.42, whoosh(), .6), (6.62, flip(), .7), (6.55, pop(), .6), (7.88, pop(), .5), (8.96, ding(2637, .5), .4),
+         (5.3, ding(2093), .5), (6.5, flip(), .7), (6.55, pop(), .6), (7.64, whoosh(), .6), (0.36, whoosh(0.3), .5), (7.88, pop(), .5), (8.96, ding(2637, .5), .4),
          (9.68, whoosh(), .6), (9.9, pop(), .5), (10.46, squeak(False), .55), (11.82, whoosh(), .6), (12.54, crack(), .9), (12.54, thud(), .7),
          (13.92, whoosh(), .6), (14.54, whistle(), .3), (14.89, thud(), .8), (15.58, boing(), .5), (16.9, thud(), .7), (16.88, pop(), .5),
          (17.4, ding(), .45), (18.3, pop(), .5), (19.7, thud(), .5), (20.72, pop(), .5), (21.15, thud(), .6), (23.04, ding(2093), .45),
          (24.04, whoosh(0.45), .7), (25.0, whoosh(), .6), (25.04, flip(), .7), (27.14, ding(2093), .45), (28.68, squeak(), .5), (29.05, squeak(), .5),
-         (30.1, pop(), .5), (31.46, shimmer(), .3), (32.95, buzzer(), .45), (33.9, ding(), .45), (34.36, whoosh(), .6), (35.32, pop(), .5),
+         (30.1, pop(), .5), (31.46, shimmer(), .3), (32.95, buzzer(), .45), (33.9, ding(), .45), (32.8, whoosh(), .6), (33.6, buzzer(), .4), (34.36, whoosh(), .6), (35.32, pop(), .5),
          (36.02, pop(), .5), (37.14, pop(), .5), (38.2, whoosh(), .6), (38.24, flip(), .7), (40.12, ding(2093), .45), (42.84, pop(), .5),
          (44.32, shimmer(), .35), (45.6, whoosh(), .6), (45.64, flip(), .7), (46.0, riser(0.48), .3), (46.48, scratch(), .6), (46.8, whistle(), .4),
          (47.16, boom(), .7), (47.16, thud(), .9), (48.3, whoosh(), .6), (49.7, whoosh(0.4), .4), (53.38, ding(2093), .45), (53.94, ding(2637), .45),
