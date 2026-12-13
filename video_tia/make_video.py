@@ -35,7 +35,7 @@ for s, e, w in RAW:
 FIX = {'abdomen': 'abdômen'}
 KEY = set('lombar alongamento 30 dias sentado encurtar flexores quadril tensão almofada sofá joelho chão canela 20 segundos '
           'glúteos abdômen ereto arquear coxa 45 mãos peito fortalecimento perna levante 10 15 alongar fortalecer controle '
-          'aliviar nastácia exercício academia aparelho semana'.split())
+          'aliviar nastácia siga exercício academia aparelho semana'.split())
 SUBS = []
 for s, e, w in WORDS:
     b = w.strip(',.!').lower(); b = FIX.get(b, b)
@@ -683,9 +683,12 @@ def cta_front(t, n):
     flex = sum(spring(t - t0) for t0 in (66.32, 68.36, 70.24) if -0.1 < t - t0 < 1.2)
     o = 8 + 82 * up; c = (90 + 16 * flex) * up
     pose = dict(ombro_e=o, cotovelo_e=c, ombro_d=o, cotovelo_d=c, perna_e=3, perna_d=3, h=345)
-    z = 1 + 0.03 * eio((t - 62.62) / 8)          # aproximação lenta da câmera, sem tremer
+    # zooms suaves (sem tremer): aproxima em "Tia Nastácia", fecha no rosto em "Me siga" (olho no olho),
+    # abre um pouco em "sem academia" e termina numa aproximação lenta
+    z = (1 + 0.10 * eio((t - 64.8) / 0.45) + 0.12 * eio((t - 66.1) / 0.4)
+         - 0.13 * eio((t - 68.75) / 0.6) + 0.04 * eio((t - 69.5) / 1.4))
     return (confetti(t, 64.98) + confetti(t, 69.14)
-            + f'<g transform="translate(540,{FY}) scale({z:.4f}) translate(-540,{-FY})">{tia(t, n, "frente", pose, 540, 1.22)}</g>')
+            + f'<g transform="translate(540,560) scale({z:.4f}) translate(-540,-560)">{tia(t, n, "frente", pose, 540, 1.22)}</g>')
 
 
 def scene2(t, n):
@@ -863,7 +866,15 @@ def ui2(t, tau, sh):
                          (68.86, 70.95, 'Sem academia e sem aparelho', '#22AA64')):   # rótulos da CTA presos à fala
         if a <= t <= b: u.append(pill(540, 1560, txt.upper(), c, sc=popk(t, a, 0.22), op=fade(t, b - 0.18, 0.18)))
     if t >= 62.62:
-        u.append(pill(540, 196, 'SIGA A TIA NASTÁCIA', '#FFC83B', tc='#0A1C54', border='#FFFFFF', size=46, font=ImageFont.truetype(FONT, 46), h=92, sc=popk(t, 62.66)))
+        # faixa "SIGA" pulsa em "Nastácia" e "siga" e recebe um brilho que atravessa (chama o olho para seguir)
+        bs = popk(t, 62.66) * (1 + 0.16 * sum(spring(t - x) for x in (64.98, 66.32, 70.24) if 0 <= t - x < 1.2))
+        u.append(pill(540, 196, 'SIGA A TIA NASTÁCIA', '#FFC83B', tc='#0A1C54', border='#FFFFFF', size=46, font=ImageFont.truetype(FONT, 46), h=92, sc=bs))
+        bw_ = ImageFont.truetype(FONT, 46).getlength('SIGA A TIA NASTÁCIA') + 52
+        for t0 in (66.3, 69.9):
+            if t0 <= t <= t0 + 0.6:
+                x = -bw_ / 2 - 60 + (bw_ + 120) * eio((t - t0) / 0.6)
+                u.append(f'<clipPath id="bandc"><rect x="{540-bw_/2*bs:.1f}" y="{196-46*bs:.1f}" width="{bw_*bs:.1f}" height="{92*bs:.1f}" rx="{46*bs:.1f}"/></clipPath>'
+                         f'<g clip-path="url(#bandc)"><path d="M{540+x*bs:.1f},{150:.0f} l40,0 l-40,92 l-40,0 Z" fill="#FFFFFF" opacity="0.55"/></g>')
     return u
 
 
@@ -963,7 +974,7 @@ def synth_audio():
          (47.16, boom(), .7), (47.16, thud(), .9), (48.3, whoosh(), .6), (49.7, whoosh(0.4), .4), (53.38, ding(2093), .45), (53.94, ding(2637), .45),
          (55.6, whoosh(), .6), (55.68, thud(), .7), (55.9, ding(), .45), (56.94, pop(), .5), (57.84, ding(2349), .45), (59.34, pop(), .5),
          (61.2, shimmer(), .35), (62.6, whoosh(), .6), (62.66, pop(), .5), (64.98, fanfare(), .45), (64.98, pop(), .6), (64.85, whoosh(0.4), .5),
-         (66.32, pop(), .5), (68.36, pop(), .5), (69.14, pop(), .6), (69.14, shimmer(), .3), (70.24, ding(2637), .4)]
+         (66.32, ding(2093, .6), .45), (66.3, whoosh(0.3), .35), (68.36, pop(), .5), (69.14, pop(), .6), (69.14, shimmer(), .3), (70.24, ding(2637), .4)]
     E += [(4.56 + k * 0.025, tick(), 0.6) for k in range(29)]
     E += [(7.72 + k * 0.25, tick(), 0.7) for k in range(8)]
     E += [(22.4 + k * 0.5, tick(), 0.6) for k in range(5)] + [(26.56 + k * 0.5, tick(), 0.6) for k in range(4)] + [(40.12 + k * 0.5, tick(), 0.6) for k in range(4)]
