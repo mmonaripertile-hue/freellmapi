@@ -407,9 +407,9 @@ def kpose(tr, cf, ct, fn, ff):
 
 
 KP = {  # (tronco, coxa de trás, coxa da frente, mão perto, mão longe) — copiadas dos quadros da referência
-    'up': (0, -14, 68, 0.42, 0.32), 'lean': (30, -8, 66, 0.96, 0.86), 'tall': (-3, -12, 68, 0.44, 0.34),
-    'arch': (-14, -24, 70, 0.46, 0.36), 'hands': (18, -10, 66, 1.0, 0.92), 'chest': (2, -14, 68, 0.98, 0.9),
-    'cta': (16, -10, 66, 1.0, 0.92)}
+    'up': (-6, -14, 68, 0.42, 0.32), 'lean': (16, -8, 66, 0.96, 0.86), 'tall': (-8, -12, 68, 0.44, 0.34),
+    'arch': (-16, -24, 70, 0.46, 0.36), 'hands': (10, -10, 66, 1.0, 0.92), 'chest': (-5, -14, 68, 0.98, 0.9),
+    'cta': (2, -10, 66, 1.0, 0.92)}
 
 
 def kblend(tau, keys):
@@ -684,7 +684,7 @@ def scene2(t, n):
     if kind == 'k':
         s = kneel_scale()
         tr, cf, ct, fn, ff = kblend(tau, sh['poses'])
-        tr += 1.2 * br + 1.5 * bt; cf += 1.5 * br
+        tr += 0.4 * br; cf += 0.3 * br        # respiração quase imperceptível, sem balanço
         p, K, FL = kpose(tr, cf, ct, fn, ff)
         tx = AX - s * K[0]; ty = (AY - 20) - s * FL
         A = (K[0] + 160 * math.sin(math.radians(SH)), K[1] + 160 * math.cos(math.radians(SH)))
@@ -730,10 +730,10 @@ def scene2(t, n):
             ui.remove(it); X, Y = to_scr(it[1]); ui.append(icon_check(X, Y, it[2] * 0.9, ok=False))
     elif kind == 'desk':
         s, FLu = 1.37, 700
-        tr = 12 + br + 1.5 * bt
+        tr = 4 + 0.3 * br
         p = dict(tronco=tr, coxa_f=86, joelho_f=-72, coxa_t=84, joelho_t=-70, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
         tx, ty = 713 - 200 * s, 1488 - FLu * s
-        g = fk(p); typ = 6 * math.sin(t * 19) if tau < 6.4 else 0
+        g = fk(p); typ = 0
         tgt = ((2 * 713 - 330 - tx) / s, (1046 + typ - ty) / s)
         p['ombro_f'], p['cotovelo_f'] = ik(g['Sn'], tgt)
         p['ombro_t'], p['cotovelo_t'] = ik(g['Sf'], (tgt[0] - 10, tgt[1] - 4 - typ / s))
@@ -744,8 +744,8 @@ def scene2(t, n):
     elif kind == 'stand':
         s = 1.66
         arch = eiob((tau - 9.3) / 1.2)
-        p = dict(tronco=2 - 8 * arch + br, coxa_f=5 + 3 * arch, joelho_f=0, coxa_t=-3 + 3 * arch, joelho_t=0,
-                 ombro_f=4 + 2 * br, cotovelo_f=14, ombro_t=-6, cotovelo_t=14)
+        p = dict(tronco=2 - 8 * arch + 0.3 * br, coxa_f=5 + 3 * arch, joelho_f=0, coxa_t=-3 + 3 * arch, joelho_t=0,
+                 ombro_f=4, cotovelo_f=14, ombro_t=-6, cotovelo_t=14)
         tx, ty = 540 - 200 * s, 1766 - 850 * s
         g = fk(p); T = g['T']
         pa = win(tau, 8.95, 14.0, 0.5)
@@ -774,7 +774,7 @@ def scene2(t, n):
         if t >= 50.96:
             ph = ((t - 50.96) / 1.1) % 1
             lift = eob(ph / 0.35, 1.0) if ph < 0.35 else (1 if ph < 0.6 else 1 - eio((ph - 0.6) / 0.4))
-        tr = -17 + 1.2 * br
+        tr = -12 + 0.4 * br
         p = dict(tronco=tr, coxa_f=88 + 13 * lift, joelho_f=0, coxa_t=118, joelho_t=0, ombro_f=0, cotovelo_f=0, ombro_t=0, cotovelo_t=0)
         p['joelho_t'] = plant(p, (196, 499), 118, FLu)
         g = fk(p); kf = (g['Kf'][0] - 8, g['Kf'][1] + 6)
