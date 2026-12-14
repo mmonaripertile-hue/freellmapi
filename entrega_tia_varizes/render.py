@@ -97,11 +97,30 @@ def _boca_perfil(x, y, expressao, w=10):
             f'stroke="{tn.C["contorno"]}" stroke-width="1.5"/>')
 tn.boca = _boca_perfil
 
+
+# ---- pés juntos e chapados no chão (vista de lado) ----
+_G = {"ground": 836.0, "contato": 0.0, "calca": None, "cab": None}
+_perna_orig = tn.perna
+def _perna(x, y, coxa, joelho, atras=False):
+    """A perna de trás nasce na mesma altura do quadril da perna da frente (6 un. atrás):
+    os dois pés pisam no mesmo chão e ficam colados quando ela está parada."""
+    if atras: x += 8; y += 12
+    k = _pt(x, y, coxa, 165); a = _pt(*k, coxa + min(0, joelho), 160)
+    _G["contato"] = _cl(1 - (_G["ground"] - a[1]) / 22)
+    r = _perna_orig(x, y, coxa, joelho, atras)
+    _G["contato"] = 0.0
+    return r
+tn.perna = _perna
+_peca_orig = tn.peca
+def _peca(x, y, a, L, frente, tras, cores, *aa, **kw):
+    if _G["calca"] and L == 160: cores = _G["calca"]        # canela coberta pela calça (só profissionais)
+    return _peca_orig(x, y, a, L, frente, tras, cores, *aa, **kw)
+tn.peca = _peca
 _HEEL = {"h": 0.0}
 _ten_orig = tn.tenis_lado
 def _tenis(x, y, inc):
     """Ponta dos pés: o tênis gira no tornozelo (dedos para baixo) — o corpo sobe na mesma medida."""
-    s = _ten_orig(x, y, inc)
+    s = _ten_orig(x, y, inc * (1 - _G["contato"]))   # pé de apoio fica chapado no chão
     if _HEEL["h"] <= 0: return s
     i = s.index(">") + 1
     return s[:i] + f'<g transform="rotate({_HEEL["h"]:.1f})">' + s[i:-4] + "</g></g>"
@@ -109,6 +128,7 @@ tn.tenis_lado = _tenis
 def heel_lift(h):
     r = math.radians(h); return 66 * math.sin(r) + 18 * math.cos(r) - 18
 
+def _cl(x, a=0.0, b=1.0): return max(a, min(b, x))
 # ============================ 4. MATEMÁTICA DE ANIMAÇÃO ============================
 def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
 def ease_io(x): x = clamp(x); return 4 * x ** 3 if x < .5 else 1 - (-2 * x + 2) ** 3 / 2
@@ -144,25 +164,27 @@ def cam(t, keys):
 
 # ============================ 5. TIA (código da skill) ============================
 def _pt(x, y, a, L): return tn._pt(x, y, a, L)
-STAND = dict(tronco=4, coxa_f=3, joelho_f=-2, coxa_t=-3, joelho_t=-2, ombro_f=6, cotovelo_f=18, ombro_t=-6, cotovelo_t=14)
+STAND = dict(tronco=4, coxa_f=0, joelho_f=0, coxa_t=0, joelho_t=0, ombro_f=6, cotovelo_f=18, ombro_t=-6, cotovelo_t=14)
 
 def ground_dy(p):
     k1 = _pt(210, 511, p["coxa_f"], 165); a1 = _pt(*k1, p["coxa_f"] + min(0, p["joelho_f"]), 160)
-    k2 = _pt(196, 499, p["coxa_t"], 165); a2 = _pt(*k2, p["coxa_t"] + min(0, p["joelho_t"]), 160)
+    k2 = _pt(204, 511, p["coxa_t"], 165); a2 = _pt(*k2, p["coxa_t"] + min(0, p["joelho_t"]), 160)
     return 836 - max(a1[1], a2[1]), (k1, a1)
 
 class Tia:
     """Uma Tia posicionada no mundo. X,Y = ponto entre os pés no chão; s = escala."""
-    def __init__(s, vista, pose, X=540, Y=1700, sc=1.55, expr="feliz", ab=None, heel=0.0, flip=False, sway=0.0, squash=0.0):
+    def __init__(s, vista, pose, X=540, Y=1700, sc=1.55, expr="feliz", ab=None, heel=0.0, flip=False, sway=0.0, squash=0.0, quem=None):
         s.vista, s.X, s.Y, s.sc, s.heel, s.flip = vista, X, Y, sc, heel, flip
         base = tn.POSE_LADO if vista == "lado" else tn.POSE_FRENTE
         s.p = dict(base, **pose)
         s.dy = 0.0
         if vista == "lado":
             s.dy, (s.knee, s.ankle) = ground_dy(s.p)
+        _G["ground"] = 836 - s.dy
         s.dy -= heel_lift(heel) if heel > 0 else 0
         _MOUTH["ab"] = ab; _HEEL["h"] = heel
-        if vista == "lado": body = tn._lado(s.p, expr)
+        if quem: body = profissional(quem, s.p, expr)
+        elif vista == "lado": body = tn._lado(s.p, expr)
         elif vista == "frente": body = tn._frente_nova(s.p, expr if expr == "satisfeita" else ("falando" if ab is not None else expr), ab)
         else: body = tn._frente_costas(s.p, expr, True)
         _HEEL["h"] = 0
@@ -197,9 +219,8 @@ def pose_parada(t, cansada=0.0):
     p["tronco"] = 4 + 1.2 * b
     p["ombro_f"] += 2 * b; p["ombro_t"] -= 2 * b
     ws = math.sin(2 * math.pi * t / 2.6)                  # troca de peso de uma perna para outra
-    p["joelho_f"] = -2 - cansada * 14 * max(0, ws)
-    p["joelho_t"] = -2 - cansada * 14 * max(0, -ws)
-    p["coxa_f"] += cansada * 5 * max(0, ws); p["coxa_t"] += cansada * 5 * max(0, -ws)
+    p["tronco"] += cansada * (3 + 1.5 * ws)                 # cansaço: inclina e balança o tronco, pés parados
+    p["ombro_f"] += cansada * 4; p["cotovelo_f"] -= cansada * 6
     return p
 
 BEAT = 60 / 103
@@ -228,6 +249,65 @@ def gestos(t, ts, base=None):
         lado = "d" if i % 2 == 0 else "e"
         p["ombro_" + lado] += 34 * g; p["cotovelo_" + lado] += 70 * g
     return p
+
+
+# ============================ 5b. PROFISSIONAIS (mesmo estilo inflado, outras pessoas) ============================
+def _tom(h, k):
+    c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(clamp(v * k if k < 1 else v + (255 - v) * (k - 1), 0, 255)):02X}" for v in c)
+PROF = {
+    "garcom":       dict(pele="#E3A47A", camisa="#F5F5F8", vies="#F5F5F8", calca="#24242E", sapato="#2B2B33", cabelo="#2A1A10", homem=True),
+    "cabeleireira": dict(pele="#C07A4E", camisa="#E8268A", vies="#FFFFFF", calca="#5B3FA8", sapato="#FFFFFF", cabelo="#3A2416", homem=False),
+    "enfermeiro":   dict(pele="#7A4024", camisa="#2FB37A", vies="#2FB37A", calca="#2FB37A", sapato="#F4F1E8", cabelo="#1E140E", homem=True),
+    "cozinheiro":   dict(pele="#F0B88E", camisa="#FFFFFF", vies="#FFFFFF", calca="#5E6478", sapato="#2B2B33", cabelo="#5A3A1E", homem=True),
+}
+def _cabeca_prof(x, y, expressao):
+    k = _G["cab"]; P = PROF[k]; C = tn.C; s = []
+    hair = P["cabelo"]
+    if k == "cabeleireira":   # cabelo comprido caindo nas costas
+        s.append(f'<path d="M{x-40},{y-30} Q{x-76},{y+10} {x-64},{y+96} Q{x-40},{y+108} {x-22},{y+70} Q{x-26},{y+20} {x-10},{y-20} Z" fill="{hair}" stroke="#1A0E08" stroke-width="4"/>')
+    s.append(f'<path d="M{x-48},{y+6} Q{x-52},{y-50} {x},{y-52} Q{x+44},{y-50} {x+48},{y-14} '
+             f'Q{x+50},{y-4} {x+58},{y+4} Q{x+62},{y+12} {x+52},{y+16} Q{x+52},{y+26} {x+50},{y+32} '
+             f'Q{x+46},{y+50} {x+24},{y+52} Q{x-4},{y+54} {x-24},{y+42} Z" fill="{C["pele"]}" stroke="{C["contorno"]}" stroke-width="{tn.SW}" stroke-linejoin="round"/>')
+    s.append(tn.orelha(x - 4, y + 6))
+    s.append(tn.olho(x + 32, y - 6, expressao))
+    s.append(f'<ellipse cx="{x+30}" cy="{y+20}" rx="11" ry="8" fill="{C["blush"]}" opacity="{0.45 if P["homem"] else 0.85}"/>')
+    s.append(tn.boca(x + 42, y + 34, expressao))
+    if k == "garcom":     # cabelo curto penteado + gravata-borboleta
+        s.append(f'<path d="M{x-52},{y+18} Q{x-62},{y-60} {x+6},{y-62} Q{x+50},{y-60} {x+52},{y-22} Q{x+30},{y-40} {x+4},{y-30} Q{x-22},{y-22} {x-30},{y+18} Z" fill="{hair}" stroke="#120A06" stroke-width="4" stroke-linejoin="round"/>')
+        s.append(f'<path d="M{x+10},{y+64} L{x-6},{y+54} L{x-6},{y+74} Z M{x+10},{y+64} L{x+26},{y+54} L{x+26},{y+74} Z" fill="#141418" stroke="#000" stroke-width="2"/><circle cx="{x+10}" cy="{y+64}" r="5" fill="#141418"/>')
+    elif k == "cabeleireira":   # topo + coque com presilha
+        s.append(f'<path d="M{x-56},{y+16} Q{x-66},{y-64} {x+4},{y-64} Q{x+52},{y-62} {x+52},{y-20} Q{x+28},{y-44} {x},{y-30} Q{x-24},{y-20} {x-34},{y+16} Z" fill="{hair}" stroke="#1A0E08" stroke-width="4" stroke-linejoin="round"/>')
+        s.append(f'<circle cx="{x-30}" cy="{y-70}" r="24" fill="{hair}" stroke="#1A0E08" stroke-width="4"/><rect x="{x-14}" y="{y-66}" width="22" height="9" rx="4" fill="#FFC83B" stroke="#B88A0E" stroke-width="2"/>')
+        s.append(tn.argola(x - 4, y + 34, 10))
+    elif k == "enfermeiro":     # touca cirúrgica verde
+        s.append(f'<path d="M{x-54},{y+12} Q{x-64},{y-66} {x+4},{y-66} Q{x+54},{y-64} {x+52},{y-18} Q{x+20},{y-30} {x-20},{y-26} Q{x-40},{y-18} {x-54},{y+12} Z" fill="#2FB37A" stroke="#17704A" stroke-width="4" stroke-linejoin="round"/>')
+        s.append(f'<path d="M{x-30},{y-50} Q{x},{y-60} {x+34},{y-40}" fill="none" stroke="#7FE0B0" stroke-width="4" stroke-linecap="round"/>')
+    else:                        # cozinheiro: bigode, chapéu de chef e lenço vermelho
+        s.append(f'<path d="M{x-50},{y+16} Q{x-56},{y-20} {x-40},{y-30} L{x-34},{y+12} Z" fill="{hair}"/>')
+        s.append(f'<path d="M{x+34},{y+26} Q{x+48},{y+16} {x+60},{y+26} Q{x+50},{y+30} {x+34},{y+26} Z" fill="{hair}" stroke="#2A1A0E" stroke-width="2"/>')
+        s.append(f'<path d="M{x-46},{y-28} L{x+46},{y-34} L{x+44},{y-56} L{x-46},{y-50} Z" fill="#FFFFFF" stroke="#B5AF9A" stroke-width="4" stroke-linejoin="round"/>')
+        s.append(f'<path d="M{x-44},{y-50} Q{x-70},{y-90} {x-34},{y-108} Q{x-20},{y-140} {x+8},{y-122} Q{x+40},{y-140} {x+50},{y-100} Q{x+72},{y-80} {x+44},{y-56} Z" fill="#FFFFFF" stroke="#B5AF9A" stroke-width="4" stroke-linejoin="round"/>')
+        s.append(f'<path d="M{x-6},{y+58} L{x+30},{y+60} L{x+14},{y+80} Z" fill="#E8263A" stroke="#7A140C" stroke-width="3" stroke-linejoin="round"/>')
+    return "".join(s)
+
+_BUSTO = "Q34,-210 38,-190 Q58,-176 58,-146 Q56,-118 40,-108 Q42,-74 46,-40 Z"
+def profissional(k, p, expr):
+    P = PROF[k]; C = tn.C; salvo = dict(C); s_ate = tn.SHORT_ATE; cab = tn.cabeca_lado
+    pele, cam, cal, sap = P["pele"], P["camisa"], P["calca"], P["sapato"]
+    C.update(pele=pele, pele_sombra=_tom(pele, 0.8), pele_brilho=_tom(pele, 1.35), pele_tras=_tom(pele, 0.82),
+             pele_tras_sombra=_tom(pele, 0.68), pele_tras_brilho=_tom(pele, 1.0), contorno=_tom(pele, 0.42), blush=_tom(pele, 0.95) if P["homem"] else "#E8553A",
+             regata=cam, regata_sombra=_tom(cam, 0.85), regata_brilho=_tom(cam, 1.25), vies=P["vies"], contorno_regata=_tom(cam, 0.55),
+             short=cal, short_luz=_tom(cal, 1.25), faixa=_tom(cal, 0.8), contorno_short=_tom(cal, 0.45),
+             tenis=sap, sola=_tom(sap, 0.75), tenis_risco=_tom(sap, 0.8), contorno_tenis=_tom(sap, 0.55))
+    _G["calca"] = (cal, _tom(cal, 0.8), _tom(cal, 1.3)); _G["cab"] = k
+    tn.SHORT_ATE = 1.08; tn.cabeca_lado = _cabeca_prof
+    try:
+        body = tn._lado(p, expr)
+    finally:
+        C.clear(); C.update(salvo); tn.SHORT_ATE = s_ate; tn.cabeca_lado = cab; _G["calca"] = None
+    if P["homem"]: body = body.replace(_BUSTO, "Q34,-210 40,-190 Q50,-150 46,-110 Q44,-74 46,-40 Z")
+    return body
 
 # ============================ 6. ELEMENTOS GRÁFICOS ============================
 def esc(s): return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -472,8 +552,9 @@ def cena(f):
     elif sc_i == 1:  # PROFISSÕES em fila
         xs = [150, 372, 594, 816]
         props = ["bandeja", "tesoura", "prancheta", "panela"]
+        quem = ["garcom", "cabeleireira", "enfermeiro", "cozinheiro"]
         ts = [T["garçons"], T["cabeleireiros"], T["enfermeiros"], T["cozinheiros"]]
-        nomes = ["GARÇOM", "CABELEIREIRO", "ENFERMEIRO", "COZINHEIRO"]
+        nomes = ["GARÇOM", "CABELEIREIRA", "ENFERMEIRO", "COZINHEIRO"]
         cores = ["#9B6BFF", "#E8268A", "#22AA64", "#F07918"]
         cansaco = clamp((t - T["horas"]) / 0.8)
         for i in range(4):
@@ -481,7 +562,7 @@ def cena(f):
             if op <= 0: continue
             pz = pose_parada(t + i * 0.7, cansaco)
             pz["ombro_f"] = 26; pz["cotovelo_f"] = 68
-            tia = Tia("lado", pz, X=xs[i], Y=1290 + 40 * (1 - sc), sc=0.74 * sc, ab=ab, expr=expr_l)
+            tia = Tia("lado", pz, X=xs[i], Y=1290 + 40 * (1 - sc), sc=0.74 * sc, expr="satisfeita" if piscar(t + i * 0.9) else "feliz", quem=quem[i])
             shx, shy = _pt(200, 505, 180 - pz["tronco"], 200)
             ex = _pt(*_pt(shx + 4, shy + 8, 26, 118), 94, 108)
             tia_layer += tia.svg(prop_svg(props[i], ex))
