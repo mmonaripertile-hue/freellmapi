@@ -72,8 +72,8 @@ def spring(dt, w=17.0, z=0.36):
     if dt <= 0: return 0.0
     wd = w * math.sqrt(1 - z * z)
     return 1 - math.exp(-z * w * dt) * (math.cos(wd * dt) + z * w / wd * math.sin(wd * dt))
-def pop(t, t0, w=17, z=0.36): return spring(t - t0, w, z)
-def antic(t, t0, a=0.12, w=16, z=0.35):
+def pop(t, t0, w=15, z=0.62): return spring(t - t0, w, z)
+def antic(t, t0, a=0.12, w=15, z=0.62):
     """antecipação (recua um pouco) e depois vai com overshoot: 0 -> 1."""
     dt = t - (t0 - a)
     if dt <= 0: return 0.0
@@ -102,7 +102,7 @@ def label(text, x, y, col, t, t0, t1=99, size=44, tcol="#FFFFFF", point=None, bo
     if t < t0 or t > t1 + 0.25: return ""
     s = pop(t, t0) * (1 - eo((t - t1) / 0.25) if t > t1 else 1)
     op = 1 if t <= t1 else 1 - cl((t - t1) / 0.25)
-    w = tw(text, size) + 58; h = size * 1.6; bob = osc(t, 2.2, 4, x / 900)
+    w = tw(text, size) + 58; h = size * 1.6; bob = 0
     ln = ""
     if point:
         ln = (f'<line x1="{x}" y1="{y+bob}" x2="{point[0]}" y2="{point[1]}" stroke="#FFFFFF" stroke-width="5" opacity="{op*cl((t-t0)/0.2):.2f}"/>'
@@ -114,16 +114,16 @@ def label(text, x, y, col, t, t0, t1=99, size=44, tcol="#FFFFFF", point=None, bo
 
 def badge(text, x, y, t, t0, t1=99, size=76, rot=-4):
     if t < t0 or t > t1 + 0.25: return ""
-    s = pop(t, t0, 15, 0.3) * (1 - eo((t - t1) / 0.25) if t > t1 else 1)
+    s = pop(t, t0, 15, 0.6) * (1 - eo((t - t1) / 0.25) if t > t1 else 1)
     w = tw(text, size) + 60; h = size * 1.35
     c = (f'<rect x="{-w/2+6}" y="{-h/2+10}" width="{w}" height="{h}" rx="22" fill="#06133F" opacity="0.3"/>'
          f'<rect x="{-w/2}" y="{-h/2}" width="{w}" height="{h}" rx="22" fill="{YEL}" stroke="{NAVY}" stroke-width="8"/>'
          f'<rect x="{-w/2+14}" y="{-h/2+10}" width="{w-28}" height="12" rx="6" fill="#FFE9A6"/>' + T(text, 0, size * 0.36, size, NAVY))
-    return G(c, x, y + osc(t, 1.8, 5), s, r=rot + osc(t, 2.6, 2))
+    return G(c, x, y, s, r=rot)
 
 def bigtxt(text, x, y, size, t, t0, col="#FFFFFF", t1=99):
     if t < t0 or t > t1 + 0.2: return ""
-    s = pop(t, t0, 18, 0.33); op = 1 - cl((t - t1) / 0.2) if t > t1 else 1
+    s = pop(t, t0, 16, 0.6); op = 1 - cl((t - t1) / 0.2) if t > t1 else 1
     return G(T(text, 0, 0, size, col, stroke=NAVY, sw=16), x, y, s, op=op)
 
 def sparkles(t, t0, cx, cy, n=8, rad=170, col=YEL, dur=0.8):
@@ -245,7 +245,7 @@ def stream(t, x, y0, y1, w=28, col="#8FD0FF"):
 
 # --- personagens/ícones
 def grandma(t):
-    hx = osc(t, 1.4, 3)
+    hx = 0
     return (f'<circle cx="{hx}" cy="-150" r="46" fill="#D9DEE8" stroke="{OUT}" stroke-width="6"/>'
             f'<circle cx="{hx}" cy="-20" r="120" fill="#D9DEE8" stroke="{OUT}" stroke-width="7"/>'
             f'<path d="M-96,-10 Q-100,110 0,118 Q100,110 96,-10 Q90,-70 0,-74 Q-90,-70 -96,-10Z" fill="#B8754A" stroke="#5A2E14" stroke-width="7"/>'
@@ -256,7 +256,7 @@ def grandma(t):
             f'<path d="M-22,74 Q0,92 22,74" fill="none" stroke="#5A2E14" stroke-width="6" stroke-linecap="round"/>')
 
 def doctor(t):
-    br = osc(t, 3, 2)
+    br = 0
     return (f'<path d="M-170,250 Q-160,120 -60,100 L60,100 Q160,120 170,250 Z" fill="#F4F1E8" stroke="{OUT}" stroke-width="7"/>'
             f'<path d="M-60,100 L0,190 L60,100" fill="#7A8DB0" stroke="{OUT}" stroke-width="6"/><path d="M-14,120 L0,200 L14,120Z" fill="{RED}" stroke="{OUT}" stroke-width="4"/>'
             f'<rect x="-38" y="50" width="76" height="70" fill="#E8B48A" stroke="#7A3E1A" stroke-width="6"/>'
@@ -286,7 +286,7 @@ def lamp(x, y, t, ph):
              f'<circle cx="0" cy="46" r="14" fill="#FFF3C4"/>', x, y, r=a)
 
 def bulb(t, t0):
-    s = pop(t, t0, 15, 0.3)
+    s = pop(t, t0, 15, 0.6)
     rays = "".join(G(f'<rect x="-8" y="-210" width="16" height="50" rx="8" fill="{YEL}"/>', 0, 0, r=i * 30 + t * 25) for i in range(12))
     glow = 0.35 + 0.15 * math.sin(t * 6)
     return G(f'<circle r="190" fill="{YEL}" opacity="{glow:.2f}"/>' + rays +
@@ -294,7 +294,7 @@ def bulb(t, t0):
              f'<path d="M-24,80 L-24,20 Q0,-30 24,20 L24,80" fill="none" stroke="#E4830E" stroke-width="7"/>'
              f'<rect x="-52" y="80" width="104" height="60" rx="12" fill="#A9BEDD" stroke="{OUT}" stroke-width="7"/>'
              f'<path d="M-52,100 L52,100 M-52,120 L52,120" stroke="{OUT}" stroke-width="5"/>'
-             f'<ellipse cx="-45" cy="-80" rx="16" ry="36" fill="#FFFFFF" transform="rotate(25 -45 -80)"/>', 540, 620 + osc(t, 2, 8), s)
+             f'<ellipse cx="-45" cy="-80" rx="16" ry="36" fill="#FFFFFF" transform="rotate(25 -45 -80)"/>', 540, 620, s)
 
 def blender(t, shake, lvl, swirl):
     jx = shake * 6 * math.sin(t * 70)
@@ -434,7 +434,7 @@ def stall(t):
     stink = "".join(f'<path d="M{x0},{-80-20*((t*0.8+k*0.3)%1)*4} q18,-25 0,-50 q-18,-25 0,-50" fill="none" stroke="#8BC34A" stroke-width="10" stroke-linecap="round" opacity="{0.7*math.sin(math.pi*((t*0.8+k*0.3)%1)):.2f}"/>' for k, x0 in enumerate((-80, 0, 80)))
     return (f'<rect x="-310" y="-170" width="20" height="420" fill="#8FA6CC" stroke="{OUT}" stroke-width="5"/><rect x="290" y="-170" width="20" height="420" fill="#8FA6CC" stroke="{OUT}" stroke-width="5"/>'
             + stripes + f'<rect x="-340" y="40" width="680" height="230" rx="18" fill="#1E3A8A" stroke="{OUT}" stroke-width="7"/>'
-            + T("PASTEL", 0, 180, 70, YEL, stroke=NAVY, sw=10) + G(hd, 0, -10 + osc(t, 1.2, 3), 1.1) + stink)
+            + T("PASTEL", 0, 180, 70, YEL, stroke=NAVY, sw=10) + G(hd, 0, -10, 1.1) + stink)
 def fly(t, cx, cy, rad, ph):
     a = t * 7 + ph; x = cx + rad * math.cos(a) * 1.3; y = cy + rad * 0.6 * math.sin(a * 1.7)
     wing = 0.6 + 0.4 * math.sin(t * 80 + ph)
@@ -481,7 +481,7 @@ def _env():
         e[f] = np.sqrt(np.mean(a * a)) if len(a) else 0
     ref = np.percentile(e[e > 0.005], 92) if np.any(e > 0.005) else 1
     return np.clip(e / ref, 0, 1.3)
-ENV = _env()
+ENV = np.convolve(_env(), [0.25, 0.5, 0.25], mode="same")
 SPEECH = [(s, e) for _, s, e in WD]
 def talking(t):
     for s, e in SPEECH:
@@ -523,28 +523,25 @@ def tia_cta(t, f):
     for i in range(1, len(keys)):
         tk, pk = keys[i]
         prev = dict(p)
-        a = spring(t - tk, 15, 0.42) if t > tk else 0
+        a = spring(t - tk, 12, 0.7) if t > tk else 0
         for kk, vv in pk.items(): p[kk] = lerp(prev[kk], vv, a)
     # gesto no ritmo das palavras (mão que fala)
     beat = 0
     for (w, s, e, _) in CAP[170:]:
         if s <= t < e + 0.25: beat = math.sin(math.pi * cl((t - s) / max(0.15, e - s)))
-    if t < wt(175):
-        p["cotovelo_d"] += 14 * beat; p["ombro_d"] += 5 * beat
-    elif t > wt(176) + 0.5:
-        p["cotovelo_e"] += 12 * beat; p["cotovelo_d"] += 12 * beat   # bíceps pulsando no ritmo
+    beat = 0
     # corpo: respiração, peso, squash na antecipação
-    breath = 1 + 0.012 * math.sin(2 * math.pi * t / 3.1)
+    breath = 1 + 0.005 * math.sin(2 * math.pi * t / 3.4)
     sq = 1.0
     if wt(176) - 0.25 < t < wt(176) + 0.9:
-        sq = 1 - 0.045 * math.sin(math.pi * cl((t - (wt(176) - 0.25)) / 0.3)) + 0.04 * (spring(t - wt(176) - 0.05, 18, 0.3) - spring(t - wt(176) - 0.05, 18, 0.3) ** 2) * 2
-    sway = osc(t, 2.6, 7); rot = osc(t, 2.6, 1.2) + 1.6 * beat * (1 if t < wt(176) else 0.5)
+        sq = 1 - 0.025 * math.sin(math.pi * cl((t - (wt(176) - 0.25)) / 0.3))
+    sway = osc(t, 4.0, 2); rot = osc(t, 4.0, 0.3)
     blink = any(abs(t - b) < 0.05 for b in (64.9, 66.5, 68.7))
     expr = "satisfeita" if blink else ("falando" if ab is not None else "feliz")
     if ab is None and expr == "falando": expr = "feliz"
     svg = tia_svg("frente", p, expr, abertura=ab)
     inner = svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
-    ent = spring(t - t0, 14, 0.42)
+    ent = spring(t - t0, 12, 0.75)
     x0 = 540 - 200 * k + sway; y0 = 1330 - 850 * k + (1 - ent) * 500
     fx, fy = 540 + sway, 1330
     return (f'<g transform="translate({fx:.1f},{fy}) rotate({rot:.2f}) scale(1,{breath*sq:.4f}) translate({-fx:.1f},{-fy})">'
@@ -553,13 +550,13 @@ def tia_cta(t, f):
 # ------------------------------------------------------------------ cenas
 def S_hook(t):
     lt = t
-    o = [bowl(t, 540, 760 + osc(t, 2.4, 6), 1.35 - 0.12 * eo(lt / 3.4))]
+    o = [bowl(t, 540, 760, 1.35 - 0.12 * eo(lt / 3.4))]
     # título do gancho
     for j, (w, t0, col) in enumerate((("A SOPA QUE", 0.0, "#FFFFFF"), ("FREIA A", 0.66, "#FFFFFF"), ("DIARREIA", 1.10, YEL))):
         o.append(bigtxt(w, 540, 300 + j * 118, 110 if j < 2 else 132, t, t0, col))
     # etiqueta de preço balançando
     if t >= wt(9):
-        dt = t - wt(9); ang = 28 * math.exp(-2.6 * dt) * math.cos(8 * dt) + osc(t, 2.4, 3)
+        dt = t - wt(9); ang = 28 * math.exp(-2.6 * dt) * math.cos(8 * dt)
         tag = (f'<line x1="0" y1="-70" x2="0" y2="0" stroke="{NAVY}" stroke-width="5"/>'
                f'<path d="M-130,10 L130,10 L130,190 L-130,190 L-130,10Z" fill="#FFF6D8" stroke="{NAVY}" stroke-width="8" stroke-linejoin="round"/>'
                f'<circle cx="0" cy="40" r="12" fill="{NAVY}"/>' + T("MENOS DE", 0, 100, 38, NAVY) + T("US$ 2", 0, 168, 72, GREEN))
@@ -570,9 +567,9 @@ def S_vovo(t):
     lt = t - 3.56
     card_ = (f'<rect x="-230" y="-290" width="460" height="560" rx="18" fill="#FFFFFF" stroke="{NAVY}" stroke-width="8"/>'
              f'<rect x="-200" y="-260" width="400" height="400" fill="#BFD7FA"/>' + G(grandma(t), 0, -40, 1.0) + T("VOVÓ", 0, 228, 80, NAVY))
-    o = [G(card_, 540, 760 + osc(t, 2, 6), pop(t, 3.56) * 1.0, r=-6 + osc(t, 3, 2))]
+    o = [G(card_, 540, 760, pop(t, 3.56), r=-6)]
     if t >= wt(17):
-        s = 2.2 - 1.2 * spring(t - wt(17), 20, 0.4)
+        s = 2.2 - 1.2 * spring(t - wt(17), 18, 0.62)
         o.append(xmark(540, 740, 1.7 * s, op=cl((t - wt(17)) / 0.06)))
     o.append(label("NÃO FOI ELA!", 540, 300, RED, t, wt(12), size=56))
     return "".join(o)
@@ -586,12 +583,12 @@ def S_1908(t):
         o.append(bigtxt(str(yr), 540, 760, 300, t, 5.80, YEL))
         if int(t * 6) % 2 == 0 and t < 6.9: o.append(T("◀◀", 540, 470, 110, "#FFFFFF", stroke=NAVY, sw=12) if False else G(f'<path d="M-70,0 L0,-50 L0,50Z M0,0 L70,-50 L70,50Z" fill="#FFFFFF" stroke="{NAVY}" stroke-width="8" stroke-linejoin="round"/>', 540, 430))
     else:
-        a = spring(t - 7.46, 15, 0.42)
+        a = spring(t - 7.46, 14, 0.65)
         o.append(G(T("1908", 0, 0, 120, YEL, stroke=NAVY, sw=14), 540, lerp(760, 330, a), lerp(2.5, 1, a)))
         fr = (f'<ellipse rx="270" ry="320" fill="#C9A15A" stroke="{NAVY}" stroke-width="9"/>'
               f'<ellipse rx="236" ry="286" fill="#F1E3C2" stroke="#8A6A2A" stroke-width="6"/>'
               f'<clipPath id="pc"><ellipse rx="236" ry="286"/></clipPath><g clip-path="url(#pc)">' + G(doctor(t), 0, 40, 1.0) + '</g>')
-        o.append(G(fr, 540, 820 + osc(t, 2.2, 6), a))
+        o.append(G(fr, 540, 820, a))
         o.append(label("PEDIATRA", 540, 1200, LBLUE, t, wt(21)))
         o.append(label("DR. ERNST MORO", 540, 1200, NAVY, t, wt(22), 99, 44) if False else "")
         if t >= wt(26):
@@ -617,7 +614,7 @@ def S_solucao(t):
              f'<rect x="100" y="1150" width="420" height="200" rx="14" fill="#2A5CC4" stroke="{OUT}" stroke-width="5"/><rect x="560" y="1150" width="420" height="200" rx="14" fill="#2A5CC4" stroke="{OUT}" stroke-width="5"/>')
     o.append(G(f'<rect x="-14" y="-120" width="28" height="200" rx="14" fill="#C9A15A" stroke="{OUT}" stroke-width="5"/><ellipse cx="0" cy="-140" rx="40" ry="56" fill="#C9A15A" stroke="{OUT}" stroke-width="5"/>', 860, 960, 1, r=15 + osc(t, 1.5, 4)))
     if t < wt(40):
-        o.append(G(T("?", 0, 0, 260, YEL, stroke=NAVY, sw=16), 540, 760, pop(t, 13.8), r=osc(t, 0.8, 8)))
+        o.append(G(T("?", 0, 0, 260, YEL, stroke=NAVY, sw=16), 540, 760, pop(t, 13.8)))
     else:
         o.append(bulb(t, wt(40)))
         o.append(sparkles(t, wt(40), 540, 620, 10, 300))
@@ -638,7 +635,7 @@ def S_cenoura(t):
         yy = lerp(-200, y_land, cl(dt / 0.28) ** 2)
         sq = 1.0
         if dt > 0.28: sq = 1 - 0.22 * math.exp(-9 * (dt - 0.28)) * math.cos(16 * (dt - 0.28))
-        bob = osc(t, 2.5, 3, i * 0.2)
+        bob = 0
         o.append(G(G(carrot(0, 0, 0, 1, peeled=peel), 0, 0, sq, sx=2 - sq), 400 - (i % 2) * 40, yy + bob, 0.95, r=-8 + i * 3))
     if peel:
         for k in range(8):
@@ -672,7 +669,7 @@ def S_liquid(t):
     s = pop(t, wt(64) - 0.05)
     shake = 1 if wt(66) <= t < wt(67) + 0.3 else 0
     lvl = 0.55 if t < wt(68) else 0.55 + 0.35 * eo((t - wt(70)) / 0.9)
-    o.append(G(blender(t, shake, lvl, t if shake else wt(67) + 0.3), 470, 900 + (1 - s) * 400 + osc(t, 2.3, 4), 1.05 * (0.85 + 0.15 * s)))
+    o.append(G(blender(t, shake, lvl, t if shake else wt(67) + 0.3), 470, 900 + (1 - s) * 400, 1.05 * (0.85 + 0.15 * s)))
     if shake:
         for k in range(3):
             o.append(G(f'<path d="M0,-30 L-10,0 L10,0 L0,30" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>', 200 + k * 30, 700 + k * 120, 1, r=k * 30 + t * 200))
@@ -682,7 +679,7 @@ def S_liquid(t):
         o.append(stream(t, 470, -10, 560))
     o.append(badge("1 L", 230, 520, t, wt(71), wt(74) - 0.2))
     if t >= wt(73):
-        a = spring(t - wt(73), 14, 0.45)
+        a = spring(t - wt(73), 14, 0.65)
         ang = -130 + 0 * a + 18 * math.sin(t * 18) * cl((t - wt(74)) / 0.2) * (1 if t < 30.6 else 0)
         o.append(shaker(t, lerp(1200, 790, a), 470, ang, t > wt(74) and t < 30.8))
         o.append(badge("3 g", 860, 700, t, wt(75)))
@@ -690,11 +687,11 @@ def S_liquid(t):
 
 def S_pergunta(t):
     o = [pot(t, 540, 1050, 0.95, "soup", 1.0, 1.0, slices=0)]
-    o.append(G(clock(0, 0, 150, (t * 1.3) % 1), 540, 520 + osc(t, 1.2, 8), pop(t, 31.04)))
+    o.append(G(clock(0, 0, 150, (t * 1.3) % 1), 540, 520, pop(t, 31.04)))
     cols = [YEL, "#FFFFFF", WEEK, LBLUE, GREEN]
     for i, (tt, x, y) in enumerate(((wt(80), 220, 420), (wt(81), 860, 380), (wt(82), 180, 760), (wt(83), 900, 760), (wt(84), 540, 220))):
         if t >= tt:
-            o.append(G(T("?", 0, 50, 160, cols[i], stroke=NAVY, sw=14), x, y, pop(t, tt), r=osc(t, 0.9, 12, i * 0.3)))
+            o.append(G(T("?", 0, 50, 160, cols[i], stroke=NAVY, sw=14), x, y, pop(t, tt)))
     return "".join(o)
 
 def S_fibra(t):
@@ -718,8 +715,8 @@ def S_intestino(t):
             else:
                 b = u - 0.6
                 y = 900 - 520 * (1 - math.exp(-2.2 * b)) + 30 * math.exp(-3 * b) * math.sin(14 * b)
-        ang = osc(t, 0.6, 12, i * 0.2)
-        o.append(bact(x + osc(t, 1.3, 20, i * 0.3), y, 62, ang, t, i))
+        ang = osc(t, 1.6, 5, i * 0.2)
+        o.append(bact(x + osc(t, 2.4, 10, i * 0.3), y, 62, ang, t, i))
     for k in range(9):   # compostos flutuando
         o.append(bead(110 + k * 110 + osc(t, 1.9, 14, k * 0.17), 860 + osc(t, 1.4, 18, k * 0.3), 16))
     o.append(label("BACTÉRIAS", 540, 240, RED, t, wt(98), size=50))
@@ -729,9 +726,9 @@ def S_intestino(t):
     return "".join(o)
 
 def S_historia(t):
-    o = [bowl(t, 540, 780 + osc(t, 2.4, 5), 1.05)]
+    o = [bowl(t, 540, 780, 1.05)]
     if t >= wt(108):
-        s = 2.0 - 1.0 * spring(t - wt(108), 20, 0.42)
+        s = 2.0 - 1.0 * spring(t - wt(108), 18, 0.62)
         rib = (f'<path d="M-330,-60 L330,-60 L300,0 L330,60 L-330,60 L-300,0Z" fill="{RED}" stroke="{NAVY}" stroke-width="8" stroke-linejoin="round"/>'
                + T("SOPA DE MORO", 0, 22, 66, "#FFFFFF"))
         o.append(G(rib, 540, 1130, s, r=-3, op=cl((t - wt(108)) / 0.06)))
@@ -739,7 +736,7 @@ def S_historia(t):
         a = pop(t, wt(112))
         med = (f'<path d="M-50,-160 L-90,-20 L0,-60 L90,-20 L50,-160Z" fill="#2A69DF" stroke="{NAVY}" stroke-width="6"/>'
                f'<circle r="90" fill="{YEL}" stroke="{NAVY}" stroke-width="9"/><circle r="66" fill="none" stroke="#FFF1A8" stroke-width="6"/>' + T("1908", 0, 18, 50, NAVY))
-        o.append(G(med, 850, 400, a, r=osc(t, 2, 6)))
+        o.append(G(med, 850, 400, a))
         o.append(sparkles(t, wt(112), 850, 400, 10, 200))
     o.append(label("HISTÓRIA", 300, 400, GREEN, t, wt(114), size=48))
     return "".join(o)
@@ -748,18 +745,18 @@ def S_atencao(t):
     o = []
     flash = 0
     if t < wt(119):
-        s = 2.4 - 1.4 * spring(t - wt(117), 18, 0.35)
-        o.append(warn(t, 540, 760, s * (1 + 0.04 * math.sin(t * 14))))
+        s = 2.4 - 1.4 * spring(t - wt(117), 16, 0.6)
+        o.append(warn(t, 540, 760, s))
         flash = 0.35 * (0.5 + 0.5 * math.sin(t * 20))
     else:
-        a = spring(t - wt(119), 14, 0.45)
+        a = spring(t - wt(119), 14, 0.65)
         o.append(warn(t, lerp(540, 150, a), lerp(760, 300, a), lerp(1, 0.38, a)))
         o.append(bowl(t, 270, 820, 0.62 * pop(t, wt(119)), steam=True))
         if t >= wt(121):
             o.append(G(T("≠", 0, 60, 230, YEL, stroke=NAVY, sw=16) if False else
                        f'<path d="M-70,-30 L70,-30 M-70,30 L70,30" stroke="{NAVY}" stroke-width="40" stroke-linecap="round"/><path d="M-70,-30 L70,-30 M-70,30 L70,30" stroke="{YEL}" stroke-width="24" stroke-linecap="round"/><path d="M40,-90 L-40,90" stroke="{NAVY}" stroke-width="40" stroke-linecap="round"/><path d="M40,-90 L-40,90" stroke="{RED}" stroke-width="24" stroke-linecap="round"/>',
                        540, 820, pop(t, wt(121))))
-        o.append(soro(820, 800 + osc(t, 2, 6), 0.9 * pop(t, wt(123)), r=6))
+        o.append(soro(820, 800, 0.9 * pop(t, wt(123)), r=6))
         o.append(label("SORO ORAL", 820, 580, LBLUE, t, wt(126), size=42))
         if t >= wt(129):
             o.append(medic(540, 1150, 0.75 * pop(t, wt(129))))
@@ -776,18 +773,18 @@ def S_sinais(t):
     for ic, txt, t0, col, x, y in items:
         if t >= t0:
             s = pop(t, t0) * (1 - 0.35 * out)
-            o.append(card(G(ic(t), 0, -10, 0.9), txt, x, y + osc(t, 2, 5, x / 500), s, col))
+            o.append(card(G(ic(t), 0, -10, 0.9), txt, x, y, s, col))
     if t >= wt(144):
-        a = pop(t, wt(144), 16, 0.35)
+        a = pop(t, wt(144), 15, 0.6)
         ban = (f'<rect x="-430" y="-110" width="860" height="220" rx="40" fill="{RED}" stroke="#FFFFFF" stroke-width="10"/>'
                f'<circle cx="-330" cy="0" r="70" fill="#FFFFFF"/><path d="M-370,0 L-290,0 M-330,-40 L-330,40" stroke="{RED}" stroke-width="26" stroke-linecap="round"/>'
                + T("PROCURE", 70, -12, 74, "#FFFFFF") + T("ASSISTÊNCIA MÉDICA", 70, 62, 52, "#FFFFFF"))
         o.append(f'<rect width="1080" height="1920" fill="#06133F" opacity="{0.45*a:.2f}"/>')
-        o.append(G(ban, 540, 780, a, r=-2 + osc(t, 1.6, 1)))
+        o.append(G(ban, 540, 780, a, r=-2))
     return "".join(o)
 
 def S_manda(t):
-    o = [phone(t, 540, 860 + osc(t, 2, 6), 0.95 * pop(t, wt(147)), )]
+    o = [phone(t, 540, 860, 0.95 * pop(t, wt(147)), )]
     if t >= wt(149):
         dt = t - wt(149)
         o.append(plane(540 + 900 * eio(dt / 0.9), 900 - 600 * eio(dt / 0.9) + 120 * math.sin(dt * 5), pop(t, wt(149)), -20 + dt * 10))
@@ -799,7 +796,7 @@ def S_manda(t):
 
 def S_barraca(t):
     o = [G(stall(t), 540, 860, pop(t, wt(156) - 0.05))]
-    o.append(G(friend_head(t), 270, 1130 + osc(t, 0.6, 6), 0.9 * pop(t, wt(158)), r=osc(t, 1.2, 6)))
+    o.append(G(friend_head(t), 270, 1130, 0.9 * pop(t, wt(158))))
     for k in range(5):
         o.append(fly(t, 560 + (k - 2) * 90, 820, 70 + k * 10, k * 1.3))
     o.append(label("BARRAQUINHA", 700, 380, RED, t, wt(159), size=50))
@@ -807,10 +804,10 @@ def S_barraca(t):
 
 def S_vaso(t):
     o = [G(toilet(t), 540, 980, pop(t, wt(160)))]
-    hug = spring(t - wt(165) + 0.1, 14, 0.4) if t >= wt(165) - 0.1 else 0.25 * (0.5 + 0.5 * math.sin(t * 5))
-    rock = osc(t, 0.9, 4)
+    hug = spring(t - wt(165) + 0.1, 14, 0.65) if t >= wt(165) - 0.1 else 0.25 * (0.5 + 0.5 * math.sin(t * 5))
+    rock = osc(t, 1.8, 3)
     # amigo abraçado ao vaso (cabeça apoiada na tampa, braços em volta)
-    o.append(G(friend_head(t, sick=True), 540 + rock * 2, 760 + osc(t, 0.9, 6), 0.95, r=rock - 10))
+    o.append(G(friend_head(t, sick=True), 540 + rock * 2, 760, 0.95, r=rock - 10))
     skin = ("#8D5524", "#6B3E19", "#B97A47")
     for side in (-1, 1):
         a = lerp(side * 75, side * 38, hug)
@@ -835,10 +832,10 @@ def S_vaso(t):
 
 def S_cta(t, f):
     o = [tia_cta(t, f)]
-    a = spring(t - wt(170), 14, 0.4)
+    a = spring(t - wt(170), 14, 0.65)
     band = (f'<rect x="-560" y="-62" width="1120" height="124" fill="{YEL}" stroke="{NAVY}" stroke-width="7"/>'
             + T("SIGA A TIA ", -10, 26, 64, NAVY, anchor="r") + T("NASTÁCIA", -10, 26, 64, RED, anchor="l"))
-    o.append(G(band, 540, 196 - (1 - a) * 260, 1, r=-1.5 + osc(t, 3, 0.4)))
+    o.append(G(band, 540, 196 - (1 - a) * 260, 1, r=-1.5))
     if t >= wt(173):
         o.append(label("BESTEIRA", 200, 760, RED, t, wt(173), wt(176) - 0.2, size=42))
     if t >= wt(175):
@@ -865,7 +862,7 @@ SCENES = [  # (início, função, fundo)
     (31.04, S_pergunta, "blue"), (33.20, S_fibra, "red"), (36.30, S_intestino, "red"), (40.54, S_historia, "blue"),
     (45.16, S_atencao, "blue"), (50.74, S_sinais, "blue"), (57.08, S_manda, "blue"), (59.72, S_barraca, "blue"),
     (61.36, S_vaso, "blue"), (64.32, S_cta, "blue")]
-SHAKES = [(wt(17), 18), (wt(26), 10), (wt(108), 16), (wt(117), 22), (wt(144), 12), (wt(176) + 0.2, 10), (0.0, 14), (wt(9), 8)]
+SHAKES = [(wt(17), 12), (wt(108), 10), (wt(117), 14), (0.0, 10)]
 
 DEFS = ('<defs><linearGradient id="bgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A69DF"/><stop offset="1" stop-color="#1847A7"/></linearGradient>'
         '<linearGradient id="bgD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173E96"/><stop offset="1" stop-color="#0E2A6E"/></linearGradient>'
@@ -904,7 +901,7 @@ def frame_svg(f):
     over = ""
     if isinstance(r, tuple): r, over = r
     # câmera: punch-in no corte + push lento + tremida nos impactos
-    z = 1 + 0.05 * (1 - eo(lt / 0.35)) + 0.035 * lt / 5
+    z = 1 + 0.04 * (1 - eo(lt / 0.35))
     if fn is S_cta: z = 1 + 0.03 * (1 - eo(lt / 0.35))
     sx = sy = 0
     for (ts, amp) in SHAKES:
