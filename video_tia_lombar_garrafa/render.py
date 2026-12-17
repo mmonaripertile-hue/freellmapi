@@ -399,6 +399,8 @@ def seg_end(x, y, a, L):
 
 
 def tia_inner(vista, pose, expr='feliz', ab=None):
+    if vista == 'frente' and ab is not None:
+        ab *= 0.7  # bolinha um pouco menor
     s = T.tia_svg(vista, pose, expr, abertura=ab)
     s = s[s.index('>') + 1:s.rindex('</svg>')]
     return re.sub(r'<ellipse cx="200" cy="866"[^>]*/>', '', s, count=1)
@@ -439,7 +441,7 @@ SCALE = 1.4
 # ======================= POSES =======================
 FL_SIT, FL_LADO, FL_FRENTE, FL_COSTAS = 577.0, 856.0, 858.0, 854.0  # contato com o chão medido no SVG
 STAND = dict(tronco=2, coxa_f=5, joelho_f=-2, coxa_t=-5, joelho_t=-4, ombro_f=8, cotovelo_f=22, ombro_t=-8, cotovelo_t=18)
-SIT0 = dict(tronco=-3, coxa_f=88, joelho_f=-10, coxa_t=88, joelho_t=-10, ombro_f=20, cotovelo_f=60, ombro_t=14, cotovelo_t=60)
+SIT0 = dict(tronco=-3, coxa_f=88, joelho_f=-6, coxa_t=88, joelho_t=-10, ombro_f=20, cotovelo_f=60, ombro_t=14, cotovelo_t=60)
 BENT = dict(coxa_t=128, joelho_t=-123)
 KNEE_T = (326, 386)  # topo do joelho dobrado (perna de trás) para as mãos
 
@@ -531,7 +533,7 @@ def seated_pose(t, sc):
         if u >= 0.999:
             lift += 0.9 * math.sin(t * 2 * math.pi * 9)
     p['coxa_f'] = lift
-    p['joelho_f'] = -10 + 6 * clamp(u)
+    p['joelho_f'] = -6 + 3 * clamp(u)
     return p, u, k, done
 
 
@@ -581,6 +583,9 @@ def render_frame(n):
                     p = arms_to_knee(p, 0.35 * b)
         else:
             p = arms_to_knee(p)
+        # pé flexionado: ponta do tênis para cima, perpendicular à canela (como na referência)
+        p['pe_f'] = p['coxa_f'] + p['joelho_f']
+        p['pe_t'] = p['coxa_t'] + p['joelho_t']
         pl = Place(540, FLOOR, SCALE, cxl, flocal, sq, flip=(sc == 'sem3'))
         # garrafa: atrás/na frente da perna conforme o lado em que a perna está (passa por cima)
         bx, by = pl.w(462, FL_SIT + 1)

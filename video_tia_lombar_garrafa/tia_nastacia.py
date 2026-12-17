@@ -122,7 +122,7 @@ def tenis_lado(x, y, inc):
             f'<path d="M4,4 L44,-4" stroke="{C["tenis_risco"]}" stroke-width="6" stroke-linecap="round"/></g>')
 
 
-def perna(x, y, coxa, joelho, atras=False):
+def perna(x, y, coxa, joelho, atras=False, pe=None):
     joelho = min(joelho, 0)  # joelho só dobra para trás
     cores = (C["pele_tras"], C["pele_tras_sombra"], C["pele_tras_brilho"]) if atras else (C["pele"], C["pele_sombra"], C["pele_brilho"])
     kx, ky = _pt(x, y, coxa, 165)
@@ -134,7 +134,7 @@ def perna(x, y, coxa, joelho, atras=False):
              f'<path d="M-6,-40 L22,{L*SHORT_ATE:.0f}" stroke="{C["faixa"]}" stroke-width="10"/>'
              f'<path d="M-80,{L*SHORT_ATE+4:.0f} L80,{L*SHORT_ATE-6:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
     return (peca(kx, ky, ca, 160, *CANELA, cores, brilhos=((0.3, 0.3), (0.72, 0.2))) +
-            tenis_lado(ax, ay, max(-20, min(20, ca * 0.35))) +
+            tenis_lado(ax, ay, max(-20, min(20, ca * 0.35)) if pe is None else pe) +  # ADAPTAÇÃO: pe = pé flexionado (ponta para cima)
             peca(x, y, coxa, L, *COXA, cores, extra_dentro=short, brilhos=((0.72, 0.28),)))
 
 
@@ -147,10 +147,9 @@ def olho(x, y, expressao):
 
 
 def boca(x, y, expressao, w=10, abertura=None):
-    if abertura is not None:  # ADAPTAÇÃO: boca de perfil abrindo e fechando no ritmo da fala
+    if abertura is not None:  # ADAPTAÇÃO: boca de perfil = bolinha que cresce e diminui no ritmo da fala
         a = max(0.0, min(1.0, abertura))
-        return (f'<path d="M{x-9},{y-2} Q{x-1},{y-4-2*a:.1f} {x+6},{y-2} Q{x+4},{y+3+17*a:.1f} {x-6},{y+2+9*a:.1f} Z" '
-                f'fill="{C["boca"]}" stroke="{C["boca"]}" stroke-width="2.5" stroke-linejoin="round"/>')
+        return f'<circle cx="{x-1}" cy="{y+1}" r="{2.6 + 4.2*a:.1f}" fill="{C["boca"]}"/>'
     if expressao == "falando":
         return f'<ellipse cx="{x}" cy="{y+2}" rx="6" ry="8" fill="{C["boca"]}"/>'
     return f'<path d="M{x-w},{y} Q{x-2},{y+9} {x+w*0.6},{y-3}" fill="none" stroke="{C["boca"]}" stroke-width="4.5" stroke-linecap="round"/>'
@@ -245,7 +244,7 @@ def _lado(p, expressao, abertura=None):
     tr = p["tronco"]
     sx, sy = _pt(hx, hy, 180 - tr, 200)
     s = [braco(sx - 6, sy + 4, p["ombro_t"], p["cotovelo_t"], atras=True),
-         perna(hx - 4, hy - 6, p["coxa_t"], p["joelho_t"], atras=True)]
+         perna(hx - 4, hy - 6, p["coxa_t"], p["joelho_t"], atras=True, pe=p.get("pe_t"))]
     tronco = (
         # pescoço
         f'<path d="M-8,-258 L-10,-196 L24,-196 L22,-258 Z" fill="{C["pele"]}" stroke="{C["contorno"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
@@ -268,7 +267,7 @@ def _lado(p, expressao, abertura=None):
                f'<path d="M-46,-48 Q0,-38 44,-48 L44,-36 Q0,-28 -46,-36 Z" fill="#2A2A38" stroke="{C["contorno_short"]}" stroke-width="4"/>')
     s.append(f'<g transform="translate({hx},{hy}) rotate({tr}) scale(1.3,1)">{quadril}</g>')
     # coxa da frente encaixa logo abaixo do cós (não sobe acima do quadril)
-    s.append(perna(hx + 10, hy + 6, p["coxa_f"], p["joelho_f"]))
+    s.append(perna(hx + 10, hy + 6, p["coxa_f"], p["joelho_f"], pe=p.get("pe_f")))
     nx, ny = _pt(hx, hy, 180 - tr, 318)
     s.append(f'<g transform="translate({nx+4:.1f},{ny:.1f}) scale(1.3)">{cabeca_lado(0, 0, expressao, abertura)}</g>')
     s.append(braco(sx + 4, sy + 8, p["ombro_f"], p["cotovelo_f"]))
