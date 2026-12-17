@@ -327,6 +327,47 @@ def sparkle(x, y, s, op, color='#FFFFFF'):
             f'<path d="M0,-26 Q4,-4 26,0 Q4,4 0,26 Q-4,4 -26,0 Q-4,-4 0,-26 Z" fill="{color}"/></g>')
 
 
+# ======================= VISTA DE CIMA (cópia do quadro da referência) =======================
+def topview(t):
+    """cartão escuro com a Tia vista de cima (vista 'costas' da skill girada 180°): a perna esticada
+    passa por cima da garrafa para o lado e volta, como o boneco azul da referência."""
+    o = fade(t, 13.92, 19.78, 0.12, 0.2)
+    s = pop(t, 13.92, 0.35)
+    if o <= 0.01:
+        return ''
+    u, k, done, blk = reps_at(t)
+    sw = -40 * max(0.0, u)  # abdução: a perna da direita da tela vai para fora e volta
+    br = math.sin(2 * math.pi * t / 3.4)
+    p = dict(T.POSE_FRENTE, perna_e=sw, perna_d=4, ombro_e=22 + br, ombro_d=22 - br, cotovelo_e=-55, cotovelo_d=-55)
+    tia = tia_inner('costas', p, 'feliz', None)
+    sc = 0.95
+    hip = ((150 - 200) * -sc, (499 - 480) * -sc)
+    bxy = (hip[0] + 230 * math.sin(math.radians(20)), hip[1] - 230 * math.cos(math.radians(20)))
+    wob = 8 * spring(t, 14.45, 1, 3.0, 3.0) if t > 14.45 else 0
+    bot = (f'<g transform="translate({bxy[0]+wob:.1f},{bxy[1]:.1f})"><circle r="40" fill="#000" opacity="0.25" cx="6" cy="8"/>'
+           f'<circle r="38" fill="#9CCBFF" stroke="{NAVY}" stroke-width="5"/><circle r="26" fill="#5DA6FF"/>'
+           f'<circle r="15" fill="#FFFFFF" stroke="{NAVY}" stroke-width="4"/></g>')
+    # seta verde em arco por cima do caminho do pé
+    R_ = 380
+    pts = [(hip[0] + R_ * math.sin(math.radians(a)), hip[1] - R_ * math.cos(math.radians(a))) for a in range(4, 44, 3)]
+    arc = 'M' + ' L'.join(f'{a:.1f},{b:.1f}' for a, b in pts)
+    ex, ey = pts[-1]
+    arrow = (f'<path d="{arc}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round"/>'
+             f'<path d="M{ex-26:.1f},{ey-4:.1f} L{ex:.1f},{ey:.1f} L{ex-8:.1f},{ey-26:.1f}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')
+    out = (f'<g transform="translate(540,830) scale({0.94*s:.3f})" opacity="{o:.3f}">'
+           f'<rect x="-312" y="-500" width="624" height="1000" rx="38" fill="#0B1D4F" opacity="0.94" stroke="#FFFFFF" stroke-width="6"/>'
+           f'<text x="0" y="-452" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="30" fill="#9FC2FF">VISTA DE CIMA</text>'
+           f'{bot}<g transform="translate(0,0) rotate(180) scale({sc}) translate(-200,-480)">{tia}</g>{arrow}')
+    if 14.4 < t < 15.6:  # a garrafa quase cai: "!"
+        s2 = pop(t, 14.45, 0.25) * (1 - win(t, 15.3, 15.6))
+        out += f'<g transform="translate({bxy[0]+70:.1f},{bxy[1]-60:.1f}) scale({s2:.3f}) rotate({8*math.sin(t*20):.1f})"><text text-anchor="middle" font-family="Rubik" font-weight="900" font-size="100" fill="{RED}" stroke="#FFF" stroke-width="10" paint-order="stroke">!</text></g>'
+    out += '</g>'
+    if t >= 17.32:
+        out += pill(540, 1250, '5 REPETIÇÕES POR LADO', BLUEP, pop(t, 17.32), o, 34)
+        out += counter(770, 500, min(done, 5), 5, 0.75 * pop(t, 17.32), o)
+    return out
+
+
 # ======================= TIA NA CENA =======================
 SHOULDER_F, SHOULDER_T = (4, 8), (-6, 4)
 
@@ -366,15 +407,16 @@ def tia_inner(vista, pose, expr='feliz', ab=None):
 class Place:
     """local (viewBox da skill) -> mundo."""
 
-    def __init__(self, wx, wfloor, s, cx, floor_local, sq=0.0):
+    def __init__(self, wx, wfloor, s, cx, floor_local, sq=0.0, flip=False):
         self.wx, self.wf, self.s, self.cx, self.fl, self.sq = wx, wfloor, s, cx, floor_local, sq
+        self.f = -1 if flip else 1
 
     def tf(self):
         sx, sy = self.s * (1 + 0.5 * self.sq), self.s * (1 - self.sq)
-        return f'translate({self.wx:.2f},{self.wf:.2f}) scale({sx:.4f},{sy:.4f}) translate({-self.cx:.2f},{-self.fl:.2f})'
+        return f'translate({self.wx:.2f},{self.wf:.2f}) scale({sx*self.f:.4f},{sy:.4f}) translate({-self.cx:.2f},{-self.fl:.2f})'
 
     def w(self, lx, ly):
-        return (self.wx + (lx - self.cx) * self.s * (1 + 0.5 * self.sq), self.wf + (ly - self.fl) * self.s * (1 - self.sq))
+        return (self.wx + self.f * (lx - self.cx) * self.s * (1 + 0.5 * self.sq), self.wf + (ly - self.fl) * self.s * (1 - self.sq))
 
 
 class Cam:
@@ -395,10 +437,11 @@ SCALE = 1.4
 
 
 # ======================= POSES =======================
+FL_SIT, FL_LADO, FL_FRENTE, FL_COSTAS = 577.0, 856.0, 858.0, 854.0  # contato com o chão medido no SVG
 STAND = dict(tronco=2, coxa_f=5, joelho_f=-2, coxa_t=-5, joelho_t=-4, ombro_f=8, cotovelo_f=22, ombro_t=-8, cotovelo_t=18)
-SIT0 = dict(tronco=-3, coxa_f=86, joelho_f=-2, coxa_t=89, joelho_t=-2, ombro_f=20, cotovelo_f=60, ombro_t=14, cotovelo_t=60)
-BENT = dict(coxa_t=125, joelho_t=-120)
-KNEE_T = (326, 392)  # topo do joelho dobrado (perna de trás) para as mãos
+SIT0 = dict(tronco=-3, coxa_f=88, joelho_f=-10, coxa_t=88, joelho_t=-10, ombro_f=20, cotovelo_f=60, ombro_t=14, cotovelo_t=60)
+BENT = dict(coxa_t=128, joelho_t=-123)
+KNEE_T = (326, 386)  # topo do joelho dobrado (perna de trás) para as mãos
 
 
 def rep_u(t, t0, t1, period, hold=0.0):
@@ -422,8 +465,8 @@ def rep_u(t, t0, t1, period, hold=0.0):
     return u, k
 
 
-REPS = [(0.0, 6.12, 1.3, 0.0), (13.92, 26.4, 1.25, 0.0), (27.9, 31.45, 1.15, 0.0), (31.6, 35.6, 1.7, 0.3),
-        (35.9, 45.9, 1.25, 0.0), (47.18, 50.2, 2.6, 1.0)]
+REPS = [(0.0, 6.12, 1.3, 0.0), (13.92, 19.78, 1.15, 0.0), (19.78, 26.4, 1.25, 0.0), (27.9, 31.45, 1.15, 0.0), (31.6, 35.6, 1.7, 0.3),
+        (35.9, 45.9, 1.25, 0.0), (47.18, 50.2, 2.6, 1.0), (50.3, 53.3, 1.3, 0.0), (54.9, 56.4, 1.3, 0.0)]
 
 
 def reps_at(t):
@@ -441,7 +484,7 @@ def reps_at(t):
 SC = [  # (início, fim, nome)
     (0.0, 6.12, 'hook'), (6.12, 19.78, 'sem1'), (19.78, 26.4, 'flexor'), (26.4, 31.45, 'sem2'),
     (31.45, 35.62, 'erro'), (35.62, 39.45, 'sem3'), (39.45, 45.9, 'core'), (45.9, 50.12, 'sem4'),
-    (50.12, 56.32, 'result'), (56.32, 59.55, 'costas'), (59.55, 99, 'cta')]
+    (50.12, 53.3, 'res1'), (53.3, 54.9, 'pelve'), (54.9, 56.32, 'res3'), (56.32, 59.55, 'costas'), (59.55, 99, 'cta')]
 
 
 def scene_at(t):
@@ -478,17 +521,17 @@ def seated_pose(t, sc):
     tr = -2 - 3 * u + 0.9 * br
     if sc == 'erro':  # inclina para trás e arqueia a lombar (o erro)
         lean = e_back(win(t, 31.55, 32.05), 1.6) - e_io(win(t, 34.9, 35.5))
-        tr = lerp(tr, -27 - 2 * u, lean)
+        tr = lerp(tr, -33 - 2 * u, lean)
     if sc == 'sem2' and t > 29.86:  # tronco ereto
         tr = lerp(tr, 1.0 + 0.6 * br, e_io(win(t, 29.86, 30.2)))
     p['tronco'] = tr
-    lift = 86 + 40 * u
+    lift = 88 + 35 * u
     if sc == 'sem4' and blk:  # treme leve no topo (segurando 1 s)
         a, per, h = blk
         if u >= 0.999:
             lift += 0.9 * math.sin(t * 2 * math.pi * 9)
     p['coxa_f'] = lift
-    p['joelho_f'] = -2 - 4 * max(0, u)
+    p['joelho_f'] = -10 + 6 * clamp(u)
     return p, u, k, done
 
 
@@ -511,49 +554,44 @@ def render_frame(n):
     br = math.sin(2 * math.pi * t / 3.4)
 
     # ----------------------------------------------------------- cenas sentada (exercício)
-    seated_scenes = ('hook', 'flexor', 'sem2', 'erro', 'sem3', 'core', 'sem4')
-    if sc in seated_scenes or (sc == 'sem1' and t >= 7.56):
+    seated_scenes = ('hook', 'sem1', 'flexor', 'sem2', 'erro', 'sem3', 'core', 'sem4', 'res1', 'res3')
+    if sc in seated_scenes:
         p, u, k, done = seated_pose(t, sc)
         sq = 0.0
-        flocal = 580.0
+        flocal = FL_SIT
         cxl = 330.0
         if sc == 'sem1':
-            # senta (7.56): pernas vêm para a frente enquanto o quadril cai (gravidade), assenta com mola
-            dropu = win(t, 7.56, 8.02)
-            if dropu < 1:
-                st = dict(STAND)
-                pu = e_io(dropu)
-                p = blend(st, SIT0, pu)
-                p['joelho_f'] = -2 - 70 * math.sin(math.pi * pu)
-                p['joelho_t'] = -2 - 80 * math.sin(math.pi * pu)
-                flocal = lerp(850, 580, e_in(dropu))
-                cxl = lerp(240, 330, pu)
-            else:
-                bend = e_back(win(t, 8.78, 9.4), 1.2)
-                p['coxa_t'] = lerp(SIT0['coxa_t'], BENT['coxa_t'], bend)
-                p['joelho_t'] = lerp(SIT0['joelho_t'], BENT['joelho_t'], bend)
-                if t < 13.92:
-                    p['coxa_f'], p['joelho_f'] = 86, -2
-                sq = 0.07 * spring(t, 8.02, 1.0, 3.0, 6.0) if t < 9 else 0
+            # como a referência: já sentada com as pernas esticadas; dobra um joelho e apoia as mãos nele
+            bend = e_back(win(t, 8.78, 9.4), 1.2)
+            p['coxa_t'] = lerp(SIT0['coxa_t'], BENT['coxa_t'], bend)
+            p['joelho_t'] = lerp(SIT0['joelho_t'], BENT['joelho_t'], bend)
+            if t < 13.92:
+                p['coxa_f'], p['joelho_f'] = SIT0['coxa_f'], SIT0['joelho_f']
+                # ajeita o tronco ao "sentar" (7.56): leve inclinação à frente e volta, sem sair do chão
+                p['tronco'] += 5 * math.sin(math.pi * win(t, 7.56, 8.3))
             hands = e_back(win(t, 9.94, 10.4), 1.3) if t >= 9.94 else 0.0
-            p = arms_to_knee(p, hands) if hands > 0 else p
-            if hands <= 0 and dropu >= 1:
-                p['ombro_f'] += 3 * br
+            if hands > 0:
+                p = arms_to_knee(p, hands)
+            else:  # mãos apoiadas nas coxas
+                for wch, tgt in (('f', (300, 520)), ('t', (318, 516))):
+                    o, c = ik(*shoulder(p['tronco'], wch), *tgt)
+                    p['ombro_' + wch], p['cotovelo_' + wch] = o, c
+                b = e_back(win(t, 8.78, 9.4), 1.2)
+                if b > 0:
+                    p = arms_to_knee(p, 0.35 * b)
         else:
             p = arms_to_knee(p)
-        pl = Place(540, FLOOR, SCALE, cxl, flocal, sq)
+        pl = Place(540, FLOOR, SCALE, cxl, flocal, sq, flip=(sc == 'sem3'))
         # garrafa: atrás/na frente da perna conforme o lado em que a perna está (passa por cima)
-        bx, by = pl.w(462, 582)
+        bx, by = pl.w(462, FL_SIT + 1)
         wob = 0.0
-        if 14.3 < t < 16.5:
-            wob = 14 * spring(t, 14.42, 1.0, 2.6, 2.2)
-        show_bottle = not (sc == 'sem1' and t < 7.9)
-        bpop = pop(t, 7.9, 0.35) if sc == 'sem1' else 1.0
+        show_bottle = True
+        bpop = 1.0
         u_, k_, done_, blk = reps_at(t)
         far = (done_ % 2 == 1) if blk else False
         bottle_svg = bottle(bx, by, wob, SCALE * 0.95 * bpop) if show_bottle else ''
         tia = f'<g transform="{pl.tf()}">{tia_inner("lado", p, "feliz", ab)}</g>'
-        world_back.append(f'<ellipse cx="{pl.w(300,0)[0]:.1f}" cy="{FLOOR+4:.1f}" rx="{280*SCALE:.0f}" ry="18" fill="#0A1C54" opacity="0.22"/>')
+        world_back.append(f'<ellipse cx="{pl.w(330,0)[0]:.1f}" cy="{FLOOR+3:.1f}" rx="{250*SCALE:.0f}" ry="13" fill="#071640" opacity="0.35"/>')
         if far:
             world_back.append(tia + bottle_svg)
         else:
@@ -570,7 +608,7 @@ def render_frame(n):
             u2 = e_back(win(t, 2.1, 2.55), 1.2)
             cam = Cam(lerp(z0.fx, z1.fx, u2), lerp(z0.fy, z1.fy, u2), lerp(z0.z, z1.z, u2) - 0.04 * t * (1 - u2))
         elif sc == 'sem1':
-            ws = Cam(*pl.w(cxl, 470), 1.0 + 0.25 * e_io(win(t, 7.9, 8.6)))
+            ws = Cam(*pl.w(cxl, 430), 1.05 + 0.2 * e_io(win(t, 8.6, 9.3)))
             if t >= 9.94:
                 k2 = e_io(win(t, 9.94, 10.5)) - e_io(win(t, 11.9, 12.5))
                 ws = Cam(lerp(ws.fx, pl.w(300, 420)[0], k2), lerp(ws.fy, pl.w(300, 420)[1], k2), ws.z + 0.25 * k2)
@@ -634,6 +672,19 @@ def render_frame(n):
             if s2 > 0:
                 vs = ''.join(f'<rect x="-50" y="{-205+i*19}" width="22" height="14" rx="5" fill="#FFFFFF" stroke="#9FC2FF" stroke-width="2"/>' for i in range(9))
                 loc.append(f'<g transform="translate(200,505) rotate({tr:.2f}) scale(1.35,1)" opacity="{0.95*s2:.3f}">{vs}</g>')
+        if sc == 'res1':  # flexor do quadril forte: linha verde sobre a coxa, como na referência
+            m = e_out(win(t, 50.5, 51.0))
+            ka = math.radians(p['coxa_f'])
+            nx_, ny_ = -math.cos(ka), math.sin(ka)
+            pts = [(210 + q * 165 * math.sin(ka) + 44 * nx_ * 0 - 40 * math.sin(math.radians(90)) * 0, 0) for q in ()]
+            pts = [(210 + q * 165 * math.sin(ka) - 46 * math.cos(ka) * 0 + 0, 511 + q * 165 * math.cos(ka) - 44) for q in (0.05, 0.3, 0.55, 0.8)]
+            pts = pts[:max(2, int(len(pts) * m + 0.5))]
+            dd = 'M' + ' L'.join(f'{a:.1f},{b:.1f}' for a, b in pts)
+            loc.append(f'<path d="{dd}" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" opacity="{m:.3f}"/>'
+                       f'<path d="{dd}" fill="none" stroke="{GREEN}" stroke-width="13" stroke-linecap="round" opacity="{m:.3f}"/>')
+        if sc == 'res3':
+            g = e_out(win(t, 55.0, 55.4))
+            loc.append(glow(*lumbar, 75, 100, '#3BE08A', 0.6 * g))
         if sc == 'core' and 39.5 <= t < 42.8:  # suor saindo da cabeça (esforço, em tom leve)
             hx, hy = rotp(200, 170, tr)
             for i in range(5):
@@ -649,7 +700,7 @@ def render_frame(n):
                 loc.append(f'<path d="M{fx+30+12*i:.1f},{fy-30:.1f} q6,8 0,16 q-6,8 0,16" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" opacity="0.8"/>')
         world_front.append(f'<g transform="{pl.tf()}">{"".join(loc)}</g>')
         # arco pontilhado por cima da garrafa
-        if (12.9 <= t < 19.78) or sc == 'hook' and t > 3.2:
+        if sc == 'hook' and t > 3.2:
             m = e_out(win(t, 13.9 if sc != 'hook' else 3.26, (13.9 if sc != 'hook' else 3.26) + 0.4))
             q0, q1, q2 = pl.w(395, 520), pl.w(462, 330), pl.w(530, 520)
             pts = curve(q0, q1, q2, 30)[:max(2, int(30 * m))]
@@ -674,10 +725,8 @@ def render_frame(n):
             overlay.append(callout(t, 10.36, 11.9, S(326, 380), (790, 700), 'MÃOS NO JOELHO', BLUEP))
             ka = math.radians(p['coxa_f'])
             overlay.append(callout(t, 12.6, 13.85, cam.sc(pl.w(210 + 250 * math.sin(ka), 520)), (760, 640), 'PERNA ESTICADA', GREEN, 'ok'))
-            if 14.35 < t < 15.6:  # "!" da garrafa quase caindo
-                bx2, by2 = cam.sc(pl.w(462, 430))
-                s = pop(t, 14.42, 0.25) * (1 - win(t, 15.3, 15.6))
-                overlay.append(f'<g transform="translate({bx2+40:.1f},{by2-70:.1f}) scale({s:.3f}) rotate({8*math.sin(t*20):.1f})"><text text-anchor="middle" font-family="Rubik" font-weight="900" font-size="110" fill="{RED}" stroke="#FFF" stroke-width="10" paint-order="stroke">!</text></g>')
+            if 13.92 <= t < 19.9:
+                overlay.append(topview(t))
         if sc == 'flexor':
             overlay.append(callout(t, 21.3, 22.62, S(232, 470), (560, 560), 'FLEXORES DO QUADRIL', PURPLE))
             overlay.append(callout(t, 23.66, 26.3, S(262, 490), (790, 470), 'MOVE AS PERNAS', BLUEP))
@@ -687,6 +736,15 @@ def render_frame(n):
                 fx, fy = S(210 + 300 * math.sin(ka), 511 + 300 * math.cos(ka))
                 o = fade(t, 23.66, 26.3)
                 overlay.append(f'<g opacity="{o:.3f}" transform="translate({fx+60:.1f},{fy:.1f})"><path d="M0,40 L0,-40 M-18,-20 L0,-42 L18,-20" fill="none" stroke="{YELLOW}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>')
+        if sc == 'res1':
+            ka = math.radians(p['coxa_f'])
+            overlay.append(callout(t, 52.14, 53.25, cam.sc(pl.w(210 + 80 * math.sin(ka), 511 + 80 * math.cos(ka) - 44)), (790, 560), 'FORÇA NO QUADRIL', GREEN, 'ok'))
+            for i in range(4):
+                ph = ((t - 50.3) * 0.9 + i * 0.25) % 1
+                overlay.append(sparkle(900 + 70 * math.cos(i * 1.7), 350 + 70 * math.sin(i * 2.3), 0.8 * math.sin(math.pi * ph) * clamp((t - 50.3) * 4), 1, YELLOW))
+        if sc == 'res3':
+            ka = math.radians(p['coxa_f'])
+            overlay.append(callout(t, 54.96, 56.3, cam.sc(pl.w(210 + 250 * math.sin(ka), 511 + 250 * math.cos(ka))), (790, 560), 'MAIS CONTROLE', GREEN, 'ok'))
         if sc == 'sem2':
             overlay.append(callout(t, 29.9, 31.4, S(255, 340), (790, 450), 'TRONCO ERETO', GREEN, 'ok'))
         if sc == 'erro':
@@ -696,7 +754,7 @@ def render_frame(n):
         if sc == 'sem3' and t > 37.28:
             s = pop(t, 37.28, 0.32) * fade(t, 37.28, 39.45, 0.01, 0.2)
             if s > 0:
-                overlay.append(f'<g transform="translate(770,560) scale({0.8*s:.3f}) rotate({-4+2*math.sin(t*3):.1f})"><text x="0" y="40" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="150" fill="{YELLOW}" stroke="{NAVY}" stroke-width="16" paint-order="stroke">2 × 10</text>'
+                overlay.append(f'<g transform="translate(330,440) scale({0.8*s:.3f}) rotate({-4+2*math.sin(t*3):.1f})"><text x="0" y="40" text-anchor="middle" font-family="Rubik" font-weight="900" font-size="150" fill="{YELLOW}" stroke="{NAVY}" stroke-width="16" paint-order="stroke">2 × 10</text>'
                                f'<text x="0" y="100" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="40" fill="#FFF" stroke="{NAVY}" stroke-width="8" paint-order="stroke">SÉRIES  ×  REPETIÇÕES</text></g>')
         if sc == 'core':
             o = fade(t, 41.8, 42.75, 0.08, 0.2)
@@ -710,13 +768,13 @@ def render_frame(n):
             hold0 = 0.08 * per + 0.34 * (per - h)
             frac = clamp((x - hold0) / h) if t >= a else 0
             o = fade(t, 47.25, 50.1)
-            overlay.append(stopwatch(830, 620, pop(t, 47.3), frac, o, '1s'))
-            overlay.append(callout(t, 47.6, 50.1, S(500, 420) if False else cam.sc(pl.w(210 + 300 * math.sin(math.radians(p['coxa_f'])), 500 + 300 * math.cos(math.radians(p['coxa_f'])))), (540, 470), 'SEGURE NO ALTO', BLUEP))
+            ka = math.radians(p['coxa_f'])
+            fx_, fy_ = cam.sc(pl.w(210 + 330 * math.sin(ka), 511 + 330 * math.cos(ka)))
+            overlay.append(stopwatch(fx_ + 40, fy_ - 190, 0.8 * pop(t, 47.3), frac, o, '1s'))
+            overlay.append(callout(t, 47.6, 50.1, S(500, 420) if False else cam.sc(pl.w(210 + 300 * math.sin(math.radians(p['coxa_f'])), 500 + 300 * math.cos(math.radians(p['coxa_f'])))), (330, 470), 'SEGURE NO ALTO', BLUEP))
         # contador de repetições
         cnt = None
-        if sc == 'sem1' and t >= 17.32:
-            cnt = (min(done, 5), 5, 17.32, 19.78)
-        elif sc in ('sem2',) and t >= 28.3:
+        if sc in ('sem2',) and t >= 28.3:
             cnt = (min(done, 10), 10, 28.3, 31.45)
         if cnt:
             nn, tot, c0, c1 = cnt
@@ -729,50 +787,30 @@ def render_frame(n):
                 bump = max(0, 1 - abs(x - tt) / 0.12) if x > tt - 0.01 else 0
             overlay.append(counter(880, 640, nn, tot, pop(t, c0), fade(t, c0, c1, 0.08, 0.15), bump=bump))
 
-    # ----------------------------------------------------------- semana 1: em pé falando antes de sentar
-    elif sc == 'sem1':
+    # ----------------------------------------------------------- pelve estável (em pé, de lado, como a referência)
+    elif sc == 'pelve':
         p = dict(STAND)
         p['tronco'] += 0.8 * br
-        g = e_io(win(t, 6.5, 6.9)) - e_io(win(t, 7.2, 7.5))  # gesto: mão para a frente
-        p['ombro_f'] = 8 + 32 * g
-        p['cotovelo_f'] = 22 + 50 * g
-        p['ombro_t'] = -8 - 4 * br
-        pl = Place(540, FLOOR, SCALE, 240, 850)
-        world_back.append(f'<ellipse cx="{pl.w(200,0)[0]:.1f}" cy="{FLOOR+4:.1f}" rx="{130*SCALE:.0f}" ry="16" fill="#0A1C54" opacity="0.22"/>')
-        world_back.append(f'<g transform="{pl.tf()}">{tia_inner("lado", p, "feliz", ab)}</g>')
-        cam = Cam(*pl.w(240, 500), 1.0 + 0.03 * e_out(win(t, 6.12, 7.5)))
-
-    # ----------------------------------------------------------- resultado (de frente, falando)
-    elif sc == 'result':
-        p = dict(T.POSE_FRENTE)
-        g1 = e_back(win(t, 51.35, 51.75), 1.4) - e_io(win(t, 52.1, 52.45))
-        hips = e_back(win(t, 52.14, 52.6), 1.2) - e_io(win(t, 54.75, 55.1))
-        g3 = e_back(win(t, 54.9, 55.3), 1.5) - e_io(win(t, 55.9, 56.3))
-        p['ombro_d'] = 10 + 2 * br + 50 * g1 + 22 * hips + 4 * g3
-        p['cotovelo_d'] = -4 + 70 * g1 - 95 * hips
-        p['ombro_e'] = 10 - 2 * br + 22 * hips + 70 * g3
-        p['cotovelo_e'] = -4 - 95 * hips + 60 * g3
-        pl = Place(540, FLOOR, SCALE, 200, 856)
-        world_back.append(f'<ellipse cx="540" cy="{FLOOR+4:.1f}" rx="{140*SCALE:.0f}" ry="16" fill="#0A1C54" opacity="0.22"/>')
-        hg = e_out(win(t, 52.14, 52.6))
-        world_back.append(f'<g transform="{pl.tf()}">{tia_inner("frente", p, "feliz", ab)}{glow(200, 500, 150, 70, "#3BE08A", 0.55*hg*(0.8+0.2*math.sin(t*5)))}</g>')
-        z = lerp(1.25, 1.0, e_out(win(t, 50.12, 50.7)))
-        cam = Cam(650, 860, z + 0.012 * (t - 50.12))
-        for i, (tt, txt) in enumerate([(52.14, 'FORÇA NO QUADRIL'), (53.44, 'PELVE ESTÁVEL'), (54.96, 'MAIS CONTROLE')]):
-            s = pop(t, tt, 0.3)
-            if s > 0:
-                overlay.append(pill(830, 600 + 110 * i, txt, GREEN, s, 1, 34))
-                overlay.append(icon_badge(830 - (text_w(txt, 34) + 51) / 2 - 8, 600 + 110 * i - 26, 'ok', pop(t, tt + 0.08), 1))
-        # calendário fecha no DIA 30 com brilho
-        for i in range(4):
-            ph = ((t - 50.3) * 0.9 + i * 0.25) % 1
-            overlay.append(sparkle(900 + 70 * math.cos(i * 1.7), 350 + 70 * math.sin(i * 2.3), 0.8 * math.sin(math.pi * ph) * clamp((t - 50.3) * 4), 1, YELLOW))
+        g = e_back(win(t, 53.5, 53.85), 1.4) - e_io(win(t, 54.4, 54.8))  # mão vai ao quadril
+        p['ombro_f'] = 8 + 4 * g
+        p['cotovelo_f'] = 22 + 40 * g
+        pl = Place(540, FLOOR, SCALE, 200, FL_LADO)
+        world_back.append(f'<ellipse cx="{pl.w(215,0)[0]:.1f}" cy="{FLOOR+3:.1f}" rx="{120*SCALE:.0f}" ry="13" fill="#071640" opacity="0.35"/>')
+        m = e_out(win(t, 53.44, 53.8))
+        lvl = (f'{glow(200, 478, 120, 70, "#3BE08A", 0.6*m)}'
+               f'<line x1="200" y1="478" x2="{200-170*m:.1f}" y2="478" stroke="#FFF" stroke-width="16" stroke-linecap="round"/>'
+               f'<line x1="200" y1="478" x2="{200+170*m:.1f}" y2="478" stroke="#FFF" stroke-width="16" stroke-linecap="round"/>'
+               f'<line x1="{200-170*m:.1f}" y1="478" x2="{200+170*m:.1f}" y2="478" stroke="{GREEN}" stroke-width="9" stroke-linecap="round"/>'
+               f'<circle cx="200" cy="478" r="{12*m:.1f}" fill="{GREEN}" stroke="#FFF" stroke-width="4"/>') if m > 0 else ''
+        world_back.append(f'<g transform="{pl.tf()}">{tia_inner("lado", p, "feliz", ab)}{lvl}</g>')
+        cam = Cam(*pl.w(205, 560), 1.12 + 0.03 * e_io(win(t, 53.3, 54.9)))
+        overlay.append(callout(t, 53.44, 54.85, cam.sc(pl.w(300, 478)), (800, 560), 'PELVE ESTÁVEL', GREEN, 'ok'))
 
     # ----------------------------------------------------------- costas: sobrecarga sai
     elif sc == 'costas':
         p = dict(T.POSE_FRENTE, ombro_e=14 + 2 * br, ombro_d=14 - 2 * br, cotovelo_e=6, cotovelo_d=6)
-        pl = Place(540, FLOOR, SCALE, 200, 856)
-        world_back.append(f'<ellipse cx="540" cy="{FLOOR+4:.1f}" rx="{140*SCALE:.0f}" ry="16" fill="#0A1C54" opacity="0.22"/>')
+        pl = Place(540, FLOOR, SCALE, 200, FL_COSTAS)
+        world_back.append(f'<ellipse cx="540" cy="{FLOOR+3:.1f}" rx="{120*SCALE:.0f}" ry="13" fill="#071640" opacity="0.35"/>')
         good = e_out(win(t, 57.62, 58.0))
         col = '#FF4A2A' if good < 0.5 else '#3BE08A'
         musc = ''.join(f'<g transform="translate({200+dx},{0})">' + striated(curve((0, 470), (dx * 0.1, 400), (0, 330), 16), lambda q: 8 + 5 * math.sin(math.pi * q), RED if good < 0.5 else GREEN, stripes=3) + '</g>' for dx in (-22, 22))
@@ -808,8 +846,8 @@ def render_frame(n):
         p['ombro_d'] = lerp(10 + 2 * br, 92, flex)
         p['cotovelo_d'] = lerp(-4, 92 + pulse, flex)
         expr = 'feliz'
-        pl = Place(540, FLOOR, SCALE, 200, 856)
-        world_back.append(f'<ellipse cx="540" cy="{FLOOR+4:.1f}" rx="{140*SCALE:.0f}" ry="16" fill="#0A1C54" opacity="0.22"/>')
+        pl = Place(540, FLOOR, SCALE, 200, FL_FRENTE)
+        world_back.append(f'<ellipse cx="540" cy="{FLOOR+3:.1f}" rx="{120*SCALE:.0f}" ry="13" fill="#071640" opacity="0.35"/>')
         world_back.append(f'<g transform="{pl.tf()}">{tia_inner("frente", p, expr, ab)}</g>')
         # câmera: começa fechada no tronco e abre até corpo inteiro; no "me siga" aproxima no bíceps
         zo = e_io(win(t, 59.55, 62.2))
@@ -846,8 +884,8 @@ def render_frame(n):
     wk = week_info(t)
     # calendário: desafio 30 dias (hook) -> dia de cada semana -> dia 30 no resultado
     cal = None
-    if 4.45 <= t < 6.12:
-        cal = ('30', 4.45, 'DIAS')
+    if 3.26 <= t < 6.12:
+        cal = (str(int(round(lerp(1, 30, e_io(win(t, 3.3, 4.45)))))), 4.45, 'DIAS')
     elif wk:
         starts = {1: 6.12, 2: 26.4, 3: 35.62, 4: 45.9}
         cal = (str(wk[1]), starts[wk[0]], 'DIA')
@@ -858,8 +896,8 @@ def render_frame(n):
         fl = win(t, t0, t0 + 0.3) if t0 > 6 else 0
         flip = fl if fl < 1 else 0
         sc_ = pop(t, t0, 0.3) if t0 in (4.45,) else 1.0
-        if t0 == 4.45:  # bate na tela com impacto
-            sc_ = lerp(2.6, 1.0, e_back(win(t, 4.45, 4.7), 2.5))
+        if t0 == 4.45:  # entra com pop, conta os dias e bate no 30
+            sc_ = pop(t, 3.26, 0.3) * (1 + 0.35 * math.exp(-8 * max(0, t - 4.45)) * (t >= 4.45))
         hud.append(calendar(900, 340, num, flip, sc_, lab))
     if wk:
         starts = {1: 6.12, 2: 26.4, 3: 35.62, 4: 45.9}
@@ -889,7 +927,7 @@ def render_frame(n):
 
     # tremor de câmera em impactos
     shake = 0.0
-    for t0, a in ((0.0, 10), (4.45, 16), (32.32, 18), (57.08, 12), (8.02, 8)):
+    for t0, a in ((0.0, 10), (4.45, 12), (32.32, 18), (57.08, 12)):
         if t0 <= t < t0 + 0.45:
             shake += a * math.exp(-9 * (t - t0)) * math.sin(70 * (t - t0))
     cam.sx += shake
@@ -897,8 +935,9 @@ def render_frame(n):
 
     bg = ('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A69DF"/><stop offset="1" stop-color="#1847A7"/></linearGradient></defs>'
           '<rect width="1080" height="1920" fill="url(#bg)"/>')
-    ground = (f'<rect x="-4000" y="883" width="9000" height="6000" fill="#1D50B8" opacity="0.55"/>'
-              f'<rect x="-4000" y="880" width="9000" height="6" fill="#346ACE"/>')
+    ground = (f'<rect x="-4000" y="{FLOOR:.0f}" width="9000" height="6000" fill="#1A4BAE"/>'
+              f'<rect x="-4000" y="{FLOOR-4:.0f}" width="9000" height="12" rx="6" fill="#0E2C78"/>'
+              f'<rect x="-4000" y="{FLOOR-4:.0f}" width="9000" height="3" fill="#3C74DA"/>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{bg}'
            f'<g transform="{cam.tf()}">{ground}</g>{big}'
            f'<g transform="{cam.tf()}">{"".join(world_back)}{"".join(world_front)}</g>'
@@ -1087,8 +1126,8 @@ def sfx_bank():
 
 SFX = [  # (tempo, nome, ganho dB relativo ao nível de efeitos)
     (0.0, 'boom', 0), (0.12, 'pop', -3), (0.34, 'pop', -3), (0.56, 'pop', -3),
-    (1.18, 'sizzle', -6), (2.1, 'whoosh', -1), (3.26, 'swish', -4), (4.45, 'thud', 0), (4.5, 'ding', -5),
-    (6.12, 'flip', -2), (6.14, 'swish', -6), (7.56, 'fall', -6), (8.0, 'thud', -1), (7.9, 'pop', -5),
+    (1.18, 'sizzle', -6), (2.1, 'whoosh', -1), (3.26, 'swish', -4), (4.45, 'thud', -2), (4.5, 'ding', -5), (3.3, 'tick', -8), (3.55, 'tock', -8), (3.8, 'tick', -8), (4.05, 'tock', -8), (4.25, 'tick', -8),
+    (6.12, 'flip', -2), (6.14, 'swish', -6), (7.6, 'swish', -10), (13.92, 'whoosh', -3),
     (8.78, 'boing', -9), (10.36, 'pop', -4), (12.6, 'ding_lo', -4), (14.42, 'boing', -4), (14.45, 'pop', -6),
     (19.78, 'whoosh', -2), (21.3, 'shimmer', -6), (21.32, 'pop', -4), (23.66, 'swish', -5), (25.0, 'ding', -4),
     (26.4, 'flip', -2), (26.42, 'swish', -6), (29.9, 'ding2', -4), (31.45, 'scratch', -1), (32.32, 'buzzer', -3),
@@ -1096,7 +1135,7 @@ SFX = [  # (tempo, nome, ganho dB relativo ao nível de efeitos)
     (39.7, 'plip', -8), (40.12, 'plip', -8), (40.55, 'plip', -8), (41.0, 'plip', -9),
     (42.8, 'whoosh', -3), (43.36, 'shimmer', -6), (44.68, 'ding', -4),
     (45.9, 'flip', -2), (45.92, 'swish', -6), (47.18, 'riser', -8), (48.9, 'ding2', -3),
-    (50.12, 'whoosh_lo', -3), (50.3, 'shimmer', -6), (52.14, 'ding_lo', -3), (53.44, 'ding', -3), (54.96, 'ding2', -3),
+    (50.12, 'whoosh_lo', -3), (50.3, 'shimmer', -6), (52.14, 'ding_lo', -3), (53.3, 'swish', -4), (53.44, 'ding', -3), (54.9, 'swish', -5), (54.96, 'ding2', -3),
     (56.32, 'swish', -3), (56.75, 'fall', -8), (57.08, 'thud', 0), (57.62, 'poof', -2), (57.7, 'shimmer', -5),
     (59.55, 'whoosh_lo', -3), (59.7, 'pop', -4), (62.98, 'confetti', -2), (63.0, 'fanfare', -4), (63.0, 'whoosh', -6),
 ]
@@ -1104,7 +1143,7 @@ SFX = [  # (tempo, nome, ganho dB relativo ao nível de efeitos)
 
 def rep_clicks():
     out = []
-    for c0, c1, a, p, h in ((17.32, 19.78, 13.92, 1.25, 0), (28.3, 31.45, 27.9, 1.15, 0), (37.9, 39.45, 35.9, 1.25, 0)):
+    for c0, c1, a, p, h in ((17.32, 19.78, 13.92, 1.15, 0), (28.3, 31.45, 27.9, 1.15, 0), (37.9, 39.45, 35.9, 1.25, 0)):
         k = 0
         while True:
             tt = a + k * p + 0.08 * p + 0.34 * (p - h)
