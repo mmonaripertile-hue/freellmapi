@@ -339,29 +339,32 @@ def topview(t, ab=None):
     sw = max(0.0, u)
     ang = 38 * sw
     p = dict(abre=ang, sobe=math.sin(math.pi * clamp(sw)), respira=math.sin(2 * math.pi * t / 3.4))
-    tia = tia_inner('cima', p, 'feliz', ab * 0.7 if ab is not None else None)
-    sc, ox, oy = 1.08, -30, 60  # quadril (200,505) do desenho vai para (ox,oy) do cartão
-    W_ = lambda lx, ly: (ox + (lx - 200) * sc, oy + (ly - 505) * sc)
-    jx, jy = 252, 527  # articulação do quadril da perna esticada
-    bl = W_(jx + 185 * math.sin(math.radians(19)), jy + 185 * math.cos(math.radians(19)))
+    tia = tia_inner('cima', p, 'feliz', None)
+    sc, ox, oy = 1.12, -50, 140  # quadril (200,560) do desenho vai para (ox,oy) do cartão
+    W_ = lambda lx, ly: (ox + (lx - 200) * sc, oy + (ly - 560) * sc)
+    jx, jy = 250, 520  # articulação do quadril da perna esticada
+    bl = W_(jx + 215 * math.sin(math.radians(19)), jy - 215 * math.cos(math.radians(19)))
     wob = 8 * spring(t, 14.45, 1, 3.0, 3.0) if t > 14.45 else 0
-    bot = bottle(bl[0], bl[1] + 40, wob, 1.0)
-    pts = [W_(jx + 270 * math.sin(math.radians(a)), jy + 270 * math.cos(math.radians(a)) - 60 * math.sin(math.pi * (a - 3) / 39)) for a in range(3, 45, 3)]
+    bot = (f'<g transform="translate({bl[0]+wob:.1f},{bl[1]:.1f})"><circle r="40" fill="#000" opacity="0.28" cx="8" cy="10"/>'
+           f'<circle r="38" fill="#9CCBFF" stroke="{NAVY}" stroke-width="5"/><circle r="27" fill="#5DA6FF"/>'
+           f'<path d="M-20,-18 A27,27 0 0 1 8,-26" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.8"/>'
+           f'<circle r="15" fill="#FFFFFF" stroke="{NAVY}" stroke-width="4"/></g>')
+    pts = [W_(jx + 395 * math.sin(math.radians(a)), jy - 395 * math.cos(math.radians(a))) for a in range(3, 44, 3)]
     arc = 'M' + ' L'.join(f'{a:.1f},{b:.1f}' for a, b in pts)
     ex, ey = pts[-1]
     arrow = (f'<path d="{arc}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round"/>'
-             f'<path d="M{ex-4:.1f},{ey-26:.1f} L{ex:.1f},{ey:.1f} L{ex-24:.1f},{ey-6:.1f}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')
+             f'<path d="M{ex-26:.1f},{ey-6:.1f} L{ex:.1f},{ey:.1f} L{ex-4:.1f},{ey-26:.1f}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')
     out = (f'<g transform="translate(540,830) scale({0.94*s:.3f})" opacity="{o:.3f}">'
            f'<rect x="-312" y="-500" width="624" height="1000" rx="38" fill="#0B1D4F" opacity="0.94" stroke="#FFFFFF" stroke-width="6"/>'
            f'<text x="0" y="-452" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="30" fill="#9FC2FF">VISTA DE CIMA</text>'
-           f'{bot}<g transform="translate({ox},{oy}) scale({sc}) translate(-200,-505)">{tia}</g>{arrow}')
+           f'{bot}<g transform="translate({ox},{oy}) scale({sc}) translate(-200,-560)">{tia}</g>{arrow}')
     if 14.4 < t < 15.6:  # a garrafa quase cai: "!"
         s2 = pop(t, 14.45, 0.25) * (1 - win(t, 15.3, 15.6))
         out += f'<g transform="translate({bl[0]+70:.1f},{bl[1]-50:.1f}) scale({s2:.3f}) rotate({8*math.sin(t*20):.1f})"><text text-anchor="middle" font-family="Rubik" font-weight="900" font-size="100" fill="{RED}" stroke="#FFF" stroke-width="10" paint-order="stroke">!</text></g>'
     out += '</g>'
     if t >= 17.32:
         out += pill(540, 1250, '5 REPETIÇÕES POR LADO', BLUEP, pop(t, 17.32), o, 34)
-        out += counter(770, 500, min(done, 5), 5, 0.75 * pop(t, 17.32), o)
+        out += counter(330, 500, min(done, 5), 5, 0.75 * pop(t, 17.32), o)
     return out
 
 

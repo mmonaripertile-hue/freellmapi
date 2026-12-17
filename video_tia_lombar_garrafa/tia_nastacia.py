@@ -462,41 +462,31 @@ def _frente_nova(p, expressao, abertura=None):
 
 
 
-# ---------------- VISTA DE CIMA (ADAPTAÇÃO: câmera alta, pela frente; ela sentada no chão) ----------------
-# Mesma Tia (cabeça, tronco, braços e acabamento da vista de frente da skill), só com a câmera
-# no alto: o tronco encurta um pouco, as pernas ficam deitadas no chão vindo na direção da câmera,
-# um joelho dobrado na frente da barriga com as mãos apoiadas e a outra perna esticada que abre
-# para o lado por cima da garrafa e volta. O rosto continua visível (boca falando em bolinha).
+# ---------------- VISTA DE CIMA (ADAPTAÇÃO: câmera bem em cima, ela sentada no chão) ----------------
+# Mesma Tia, mesmas peças infladas, cores e acabamento. Ela olha para o alto da tela: pernas para a
+# frente (para cima), cabeça embaixo. Do alto aparecem o topo do lenço, os ombros largos, o colo,
+# um joelho dobrado com as duas mãos apoiadas e a perna esticada no chão, que abre para o lado.
 POSE_CIMA = dict(abre=0.0, sobe=0.0, respira=0.0)
-_ACHATA = 0.86  # encurtamento vertical do corpo visto do alto
 
 
-def _sola_cima(x, y, s=1.0):
-    """tênis com a ponta para cima (pé flexionado) visto do alto pela frente: aparece a sola."""
-    return (f'<g transform="translate({x:.1f},{y:.1f}) scale({s:.3f})">'
-            f'<ellipse cx="0" cy="0" rx="27" ry="40" fill="{C["tenis"]}" stroke="{C["contorno_tenis"]}" stroke-width="{SW}"/>'
-            f'<ellipse cx="0" cy="4" rx="18" ry="30" fill="{C["sola"]}"/>'
-            f'<path d="M-12,-8 L12,-8 M-13,4 L13,4 M-12,16 L12,16" stroke="#B9B4A6" stroke-width="3" stroke-linecap="round"/>'
-            f'<path d="M20,-26 L24,10" stroke="{C["tenis_risco"]}" stroke-width="5" stroke-linecap="round"/></g>')
+def _tenis_cima(x, y, a, deitado):
+    """tênis visto de cima. deitado = pé apoiado no chão (comprido); senão ponta para cima (curto)."""
+    ry = 46 if deitado else 24
+    return (f'<g transform="translate({x:.1f},{y:.1f}) rotate({-a:.1f})">'
+            f'<ellipse cx="0" cy="{ry*0.6:.1f}" rx="26" ry="{ry:.1f}" fill="{C["sola"]}" transform="translate(0,4)"/>'
+            f'<ellipse cx="0" cy="{ry*0.6:.1f}" rx="25" ry="{ry:.1f}" fill="{C["tenis"]}" stroke="{C["contorno_tenis"]}" stroke-width="{SW}"/>'
+            + (f'<path d="M-9,{ry*0.35:.1f} L9,{ry*0.35:.1f} M-9,{ry*0.6:.1f} L9,{ry*0.6:.1f} M-9,{ry*0.85:.1f} L9,{ry*0.85:.1f}" stroke="{C["contorno_tenis"]}" stroke-width="3" stroke-linecap="round"/>' if deitado else
+               f'<ellipse cx="0" cy="{ry*0.6:.1f}" rx="13" ry="{ry*0.5:.1f}" fill="{C["sola"]}" opacity="0.6"/>')
+            + f'<path d="M17,{ry*0.2:.1f} L20,{ry*1.0:.1f}" stroke="{C["tenis_risco"]}" stroke-width="5" stroke-linecap="round"/></g>')
 
 
-def _canela_frente(t):
-    return _lerp(31, 19, t) + 6 * math.sin(math.pi * min(1, t / 0.7)) * (1 - t * 0.6)
+def _short_cima(L, fora):
+    return (f'<rect x="-100" y="-80" width="200" height="{80 + L*0.42:.0f}" fill="{C["short"]}"/>'
+            f'<rect x="{-66 if fora > 0 else 52}" y="-80" width="14" height="{80 + L*0.42:.0f}" fill="{C["faixa"]}"/>'
+            f'<path d="M-90,{L*0.42:.0f} L90,{L*0.42:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
 
 
-def _coxa_frente(t):
-    return _lerp(64, 36, t ** 1.1)
-
-
-def _short_coxa(L, lado):
-    fx = -66 if lado == "e" else 52
-    return (f'<rect x="-100" y="-80" width="200" height="{80 + L*0.5:.0f}" fill="{C["short"]}"/>'
-            f'<rect x="{fx}" y="-80" width="14" height="{80 + L*0.5:.0f}" fill="{C["faixa"]}"/>'
-            f'<path d="M-90,{L*0.5:.0f} L90,{L*0.5:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
-
-
-def _ik_frente(sx, sy, tx, ty, fora, L1=118, L2=108):
-    """ângulos absolutos (convenção _pt) do braço e do antebraço com o cotovelo para fora."""
+def _ik_cima(sx, sy, tx, ty, fora, L1=118, L2=108):
     dx, dy = tx - sx, ty - sy
     d = max(abs(L1 - L2) + 1, min(math.hypot(dx, dy), L1 + L2 - 1))
     base = math.degrees(math.atan2(dx, dy))
@@ -511,55 +501,72 @@ def _ik_frente(sx, sy, tx, ty, fora, L1=118, L2=108):
     return o, math.degrees(math.atan2(tx - ex, ty - ey))
 
 
-def _cima(p, expressao, abertura=None):
-    hx, hy = 200, 505
+def _cima(p, expressao=None, abertura=None):
+    hx, hy = 200, 560
     ab, sobe, rs = p["abre"], p["sobe"], p["respira"]
     cores = (C["pele"], C["pele_sombra"], C["pele_brilho"])
-    k = _ACHATA
     s = []
-    # ---- perna esticada (direita da tela): deitada no chão vindo para a câmera; abre para o lado e volta
-    jx, jy = hx + 52, hy + 22
-    a = 4 + ab
-    enc = 0.74 - 0.22 * sobe          # quando sobe, aponta mais para a câmera: encurta
-    Lc, Ls = 165 * enc, 160 * enc
-    fx_, fy_ = _pt(jx, jy, a, (165 + 160) * 0.74)
-    s.append(f'<ellipse cx="{fx_ + 10:.1f}" cy="{fy_ + 30:.1f}" rx="40" ry="16" fill="#000" opacity="{0.18 + 0.1*sobe:.2f}"/>')
-    kx, ky = _pt(jx, jy, a, Lc)
-    ax_, ay_ = _pt(kx, ky, a, Ls)
-    g = 1 + 0.06 * sobe
-    perna_d = (peca(kx, ky, a, Ls, _canela_frente, _canela_frente, cores, brilhos=((0.3, 0.3),)) +
-               _sola_cima(ax_, ay_ + 18, 1.0) +
-               peca(jx, jy, a, Lc, _coxa_frente, _coxa_frente, cores, extra_dentro=_short_coxa(Lc, "d"), brilhos=((0.72, 0.26),)))
-    s.append(f'<g transform="translate({jx},{jy}) scale({g:.3f}) translate({-jx},{-jy})">{perna_d}</g>')
-    # ---- tronco, cabeça e braços da vista de frente da skill, com a câmera alta (encurta na vertical)
-    pf = dict(POSE_FRENTE)
-    cid = _uid("cc")
-    corpo = _frente_nova(pf, expressao, abertura)
-    s.append(f'<g transform="translate(0,{hy}) scale({1 + 0.01*rs:.4f},{k:.4f}) translate(0,{-hy})">'
-             f'<clipPath id="{cid}"><rect x="-600" y="-600" width="1800" height="{hy + 36 + 600}"/></clipPath>'
-             f'<g clip-path="url(#{cid})">{corpo}</g></g>')
-    # ---- perna dobrada (esquerda da tela): joelho para cima, na frente da barriga; pé no chão
-    bx, by = hx - 54, hy + 26
-    knx, kny = bx - 6, hy - 52
-    shx, shy = knx - 4, hy + 92
-    s.append(peca(knx, kny, math.degrees(math.atan2(shx - knx, shy - kny)), math.hypot(shx - knx, shy - kny), _canela_frente, _canela_frente, cores, brilhos=((0.3, 0.3),)))
-    s.append(f'<g transform="translate({shx:.1f},{shy + 8:.1f})">'
-             f'<path d="M-26,-10 Q-32,22 0,26 Q32,22 26,-10 Q0,-22 -26,-10 Z" fill="{C["tenis"]}" stroke="{C["contorno_tenis"]}" stroke-width="{SW}"/>'
-             f'<path d="M-28,16 Q0,26 28,16" fill="none" stroke="{C["sola"]}" stroke-width="7"/>'
-             f'<path d="M-4,2 L-22,-4" stroke="{C["tenis_risco"]}" stroke-width="5" stroke-linecap="round"/></g>')
-    s.append(peca(bx, by, math.degrees(math.atan2(knx - bx, kny - by)), math.hypot(knx - bx, kny - by) + 8,
-                  lambda t: _lerp(62, 44, t), lambda t: _lerp(62, 44, t), cores,
-                  extra_dentro=_short_coxa(-60, "e"), brilhos=((0.6, 0.3),)))
-    # ---- braços por cima: mãos apoiadas no joelho dobrado, cotovelos para fora
-    arms = []
-    for sx, tx, ty, fora in ((hx - 102, knx - 20, kny - 14, -1), (hx + 102, knx + 22, kny - 18, 1)):
-        sy = hy - 196
-        o, fa = _ik_frente(sx, sy, tx, hy + (ty - hy) / k, fora)
+    # sombra do corpo no chão
+    s.append(f'<ellipse cx="{hx+8}" cy="{hy+30}" rx="150" ry="120" fill="#000" opacity="0.16"/>')
+    # ---- perna esticada (direita da tela): no chão, para a frente; abre para fora por cima da garrafa
+    jx, jy = hx + 50, hy - 40
+    a = 180 - ab
+    mx, my = _pt(jx, jy, a, 170)
+    s.append(f'<ellipse cx="{mx + 14*sobe:.1f}" cy="{my + 18*sobe:.1f}" rx="40" ry="180" transform="rotate({-a:.1f},{mx + 14*sobe:.1f},{my + 18*sobe:.1f})" fill="#000" opacity="{0.14 + 0.14*sobe:.2f}"/>')
+    kx, ky = _pt(jx, jy, a, 165)
+    axx, ayy = _pt(kx, ky, a, 160)
+    canela = (lambda t: _lerp(31, 19, t) + 4 * math.sin(math.pi * min(1, t / 0.75)) * (1 - t),) * 2
+    coxa = (lambda t: _lerp(62, 35, t ** 1.1),) * 2
+    perna = (peca(kx, ky, a, 160, *canela, cores, brilhos=((0.35, 0.35),)) +
+             _tenis_cima(axx, ayy - 4, a + 180, False) +
+             peca(jx, jy, a, 165, *coxa, cores, extra_dentro=_short_cima(165, 1), brilhos=((0.72, 0.26),)))
+    g = 1 + 0.07 * sobe  # subindo: fica mais perto da câmera
+    s.append(f'<g transform="translate({jx},{jy}) scale({g:.3f}) translate({-jx},{-jy})">{perna}</g>')
+    # ---- perna dobrada (esquerda da tela): coxa sobe para a câmera, pé apoiado logo à frente do joelho
+    bx, by = hx - 50, hy - 40
+    knx, kny = _pt(bx, by, 181, 132)
+    s.append(_tenis_cima(knx - 2, kny - 70, 0, True))
+    # quadril / short visto de cima (embaixo do tronco)
+    s.append(f'<path d="M{hx-108},{hy-50} Q{hx-118},{hy+20} {hx-92},{hy+40} L{hx+92},{hy+40} Q{hx+118},{hy+20} {hx+108},{hy-50} Q{hx},{hy-86} {hx-108},{hy-50} Z" '
+             f'fill="{C["short"]}" stroke="{C["contorno_short"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
+             f'<path d="M{hx-104},{hy-40} L{hx-100},{hy+30} M{hx+104},{hy-40} L{hx+100},{hy+30}" stroke="{C["faixa"]}" stroke-width="12"/>')
+    s.append(peca(bx, by, 181, 132, lambda t: _lerp(68, 44, t), lambda t: _lerp(68, 44, t), cores,
+                  extra_dentro=_short_cima(132, -1), brilhos=((0.68, 0.3),)))
+    # ---- tronco: ombros largos e o colo da regata aparecendo à frente da cabeça
+    ts = 1 + 0.012 * rs
+    tronco = (f'<ellipse cx="0" cy="0" rx="134" ry="64" fill="{C["regata"]}" stroke="{C["contorno_regata"]}" stroke-width="{SW}"/>'
+              f'<path d="M-128,14 Q0,96 128,14 Q70,60 0,62 Q-70,60 -128,14 Z" fill="{C["regata_sombra"]}"/>'
+              f'<path d="M-60,-56 Q0,-80 60,-56 Q30,-40 0,-38 Q-30,-40 -60,-56 Z" fill="{C["pele"]}" stroke="{C["vies"]}" stroke-width="7" stroke-linejoin="round"/>'
+              f'<ellipse cx="-46" cy="-30" rx="30" ry="9" fill="{C["regata_brilho"]}"/>'
+              f'<path d="M-84,-46 Q-92,0 -80,48 M84,-46 Q92,0 80,48" fill="none" stroke="{C["vies"]}" stroke-width="9" stroke-linecap="round"/>')
+    s.append(f'<g transform="translate({hx},{hy+36}) scale({ts:.4f})">{tronco}</g>')
+    # ---- cabeça vista do alto: topo do lenço com margaridas, cachos atrás, laço do lado esquerdo dela
+    cx, cy = hx, hy + 84
+    for dx, dy in ((-44, 62), (0, 74), (44, 62), (-68, 34), (68, 34)):
+        s.append(f'<circle cx="{cx+dx}" cy="{cy+dy}" r="18" fill="{C["cabelo"]}" stroke="#1A100A" stroke-width="3"/>')
+    s.append(laco(cx - 64, cy + 40, -1))
+    for dx in (-76, 76):
+        s.append(f'<ellipse cx="{cx+dx}" cy="{cy-2}" rx="12" ry="16" fill="{C["pele"]}" stroke="{C["contorno"]}" stroke-width="{SW}"/>')
+        s.append(f'<ellipse cx="{cx+dx*1.1:.1f}" cy="{cy+12}" rx="6" ry="17" fill="none" stroke="{C["contorno_ouro"]}" stroke-width="8"/>'
+                 f'<ellipse cx="{cx+dx*1.1:.1f}" cy="{cy+12}" rx="6" ry="17" fill="none" stroke="{C["ouro"]}" stroke-width="4"/>')
+    s.append(f'<ellipse cx="{cx}" cy="{cy-78}" rx="12" ry="11" fill="{C["pele"]}" stroke="{C["contorno"]}" stroke-width="{SW}"/>')  # ponta do nariz
+    s.append(f'<circle cx="{cx}" cy="{cy}" r="74" fill="{C["pele"]}" stroke="{C["contorno"]}" stroke-width="{SW}"/>')
+    s.append(f'<ellipse cx="{cx}" cy="{cy-60}" rx="26" ry="7" fill="{C["pele_brilho"]}" opacity="0.7"/>')
+    s.append(f'<path d="M{cx-76},{cy-8} Q{cx-74},{cy-52} {cx},{cy-50} Q{cx+74},{cy-52} {cx+76},{cy-8} Q{cx+80},{cy+70} {cx},{cy+78} Q{cx-80},{cy+70} {cx-76},{cy-8} Z" '
+             f'fill="{C["lenco"]}" stroke="{C["contorno_lenco"]}" stroke-width="{SW}" stroke-linejoin="round"/>')
+    s.append(f'<path d="M{cx-64},{cy+26} Q{cx},{cy+80} {cx+64},{cy+26}" fill="none" stroke="{C["lenco_sombra"]}" stroke-width="7"/>')
+    for mx, my in ((-40, -26), (-10, -34), (22, -32), (50, -16), (-54, 6), (-22, -4), (10, -2), (42, 12), (-36, 32), (-4, 28), (28, 40), (56, 40), (-14, 56), (16, 62)):
+        s.append(margarida(cx + mx, cy + my, 7))
+    s.append(f'<ellipse cx="{cx-18}" cy="{cy-22}" rx="24" ry="9" fill="#FF6A5A" opacity="0.45"/>')
+    # ---- braços por cima de tudo: dos ombros até o joelho dobrado, cotovelos para fora
+    for sx, tx, ty, fora in ((hx - 116, knx - 22, kny + 26, -1), (hx + 116, knx + 22, kny + 20, 1)):
+        sy = hy + 26
+        o, fa = _ik_cima(sx, sy, tx, ty, fora)
         ex, ey = _pt(sx, sy, o, 118)
-        mx, my = _pt(ex, ey, fa, 108)
-        arms.append(peca(ex, ey, fa, 108, *ANTEBRACO, cores, brilhos=((0.35, 0.4),)) + mao_frente(mx, my, fa, cores) +
-                    peca(sx, sy, o, 118, *BRACO, cores, brilhos=((0.08, 0.06), (0.5, 0.45))))
-    s.append(f'<g transform="translate(0,{hy}) scale(1,{k:.4f}) translate(0,{-hy})">{"".join(arms)}</g>')
+        mx2, my2 = _pt(ex, ey, fa, 108)
+        s.append(peca(ex, ey, fa, 108, *ANTEBRACO, cores, brilhos=((0.35, 0.4),)))
+        s.append(mao_frente(mx2, my2, fa, cores))
+        s.append(peca(sx, sy, o, 118, *BRACO, cores, brilhos=((0.08, 0.06), (0.5, 0.45))))
     return "".join(s)
 
 
