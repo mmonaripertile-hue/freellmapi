@@ -461,12 +461,114 @@ def _frente_nova(p, expressao, abertura=None):
     return "".join(s)
 
 
+
+# ---------------- VISTA DE CIMA (ADAPTAÇÃO: câmera alta, pela frente; ela sentada no chão) ----------------
+# Mesma Tia (cabeça, tronco, braços e acabamento da vista de frente da skill), só com a câmera
+# no alto: o tronco encurta um pouco, as pernas ficam deitadas no chão vindo na direção da câmera,
+# um joelho dobrado na frente da barriga com as mãos apoiadas e a outra perna esticada que abre
+# para o lado por cima da garrafa e volta. O rosto continua visível (boca falando em bolinha).
+POSE_CIMA = dict(abre=0.0, sobe=0.0, respira=0.0)
+_ACHATA = 0.86  # encurtamento vertical do corpo visto do alto
+
+
+def _sola_cima(x, y, s=1.0):
+    """tênis com a ponta para cima (pé flexionado) visto do alto pela frente: aparece a sola."""
+    return (f'<g transform="translate({x:.1f},{y:.1f}) scale({s:.3f})">'
+            f'<ellipse cx="0" cy="0" rx="27" ry="40" fill="{C["tenis"]}" stroke="{C["contorno_tenis"]}" stroke-width="{SW}"/>'
+            f'<ellipse cx="0" cy="4" rx="18" ry="30" fill="{C["sola"]}"/>'
+            f'<path d="M-12,-8 L12,-8 M-13,4 L13,4 M-12,16 L12,16" stroke="#B9B4A6" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M20,-26 L24,10" stroke="{C["tenis_risco"]}" stroke-width="5" stroke-linecap="round"/></g>')
+
+
+def _canela_frente(t):
+    return _lerp(31, 19, t) + 6 * math.sin(math.pi * min(1, t / 0.7)) * (1 - t * 0.6)
+
+
+def _coxa_frente(t):
+    return _lerp(64, 36, t ** 1.1)
+
+
+def _short_coxa(L, lado):
+    fx = -66 if lado == "e" else 52
+    return (f'<rect x="-100" y="-80" width="200" height="{80 + L*0.5:.0f}" fill="{C["short"]}"/>'
+            f'<rect x="{fx}" y="-80" width="14" height="{80 + L*0.5:.0f}" fill="{C["faixa"]}"/>'
+            f'<path d="M-90,{L*0.5:.0f} L90,{L*0.5:.0f}" stroke="{C["contorno_short"]}" stroke-width="5"/>')
+
+
+def _ik_frente(sx, sy, tx, ty, fora, L1=118, L2=108):
+    """ângulos absolutos (convenção _pt) do braço e do antebraço com o cotovelo para fora."""
+    dx, dy = tx - sx, ty - sy
+    d = max(abs(L1 - L2) + 1, min(math.hypot(dx, dy), L1 + L2 - 1))
+    base = math.degrees(math.atan2(dx, dy))
+    a1 = math.degrees(math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
+    best = None
+    for sgn in (1, -1):
+        o = base + sgn * a1
+        ex, ey = _pt(sx, sy, o, L1)
+        if best is None or (ex - sx) * fora > (best[1] - sx) * fora:
+            best = (o, ex, ey)
+    o, ex, ey = best
+    return o, math.degrees(math.atan2(tx - ex, ty - ey))
+
+
+def _cima(p, expressao, abertura=None):
+    hx, hy = 200, 505
+    ab, sobe, rs = p["abre"], p["sobe"], p["respira"]
+    cores = (C["pele"], C["pele_sombra"], C["pele_brilho"])
+    k = _ACHATA
+    s = []
+    # ---- perna esticada (direita da tela): deitada no chão vindo para a câmera; abre para o lado e volta
+    jx, jy = hx + 52, hy + 22
+    a = 4 + ab
+    enc = 0.74 - 0.22 * sobe          # quando sobe, aponta mais para a câmera: encurta
+    Lc, Ls = 165 * enc, 160 * enc
+    fx_, fy_ = _pt(jx, jy, a, (165 + 160) * 0.74)
+    s.append(f'<ellipse cx="{fx_ + 10:.1f}" cy="{fy_ + 30:.1f}" rx="40" ry="16" fill="#000" opacity="{0.18 + 0.1*sobe:.2f}"/>')
+    kx, ky = _pt(jx, jy, a, Lc)
+    ax_, ay_ = _pt(kx, ky, a, Ls)
+    g = 1 + 0.06 * sobe
+    perna_d = (peca(kx, ky, a, Ls, _canela_frente, _canela_frente, cores, brilhos=((0.3, 0.3),)) +
+               _sola_cima(ax_, ay_ + 18, 1.0) +
+               peca(jx, jy, a, Lc, _coxa_frente, _coxa_frente, cores, extra_dentro=_short_coxa(Lc, "d"), brilhos=((0.72, 0.26),)))
+    s.append(f'<g transform="translate({jx},{jy}) scale({g:.3f}) translate({-jx},{-jy})">{perna_d}</g>')
+    # ---- tronco, cabeça e braços da vista de frente da skill, com a câmera alta (encurta na vertical)
+    pf = dict(POSE_FRENTE)
+    cid = _uid("cc")
+    corpo = _frente_nova(pf, expressao, abertura)
+    s.append(f'<g transform="translate(0,{hy}) scale({1 + 0.01*rs:.4f},{k:.4f}) translate(0,{-hy})">'
+             f'<clipPath id="{cid}"><rect x="-600" y="-600" width="1800" height="{hy + 36 + 600}"/></clipPath>'
+             f'<g clip-path="url(#{cid})">{corpo}</g></g>')
+    # ---- perna dobrada (esquerda da tela): joelho para cima, na frente da barriga; pé no chão
+    bx, by = hx - 54, hy + 26
+    knx, kny = bx - 6, hy - 52
+    shx, shy = knx - 4, hy + 92
+    s.append(peca(knx, kny, math.degrees(math.atan2(shx - knx, shy - kny)), math.hypot(shx - knx, shy - kny), _canela_frente, _canela_frente, cores, brilhos=((0.3, 0.3),)))
+    s.append(f'<g transform="translate({shx:.1f},{shy + 8:.1f})">'
+             f'<path d="M-26,-10 Q-32,22 0,26 Q32,22 26,-10 Q0,-22 -26,-10 Z" fill="{C["tenis"]}" stroke="{C["contorno_tenis"]}" stroke-width="{SW}"/>'
+             f'<path d="M-28,16 Q0,26 28,16" fill="none" stroke="{C["sola"]}" stroke-width="7"/>'
+             f'<path d="M-4,2 L-22,-4" stroke="{C["tenis_risco"]}" stroke-width="5" stroke-linecap="round"/></g>')
+    s.append(peca(bx, by, math.degrees(math.atan2(knx - bx, kny - by)), math.hypot(knx - bx, kny - by) + 8,
+                  lambda t: _lerp(62, 44, t), lambda t: _lerp(62, 44, t), cores,
+                  extra_dentro=_short_coxa(-60, "e"), brilhos=((0.6, 0.3),)))
+    # ---- braços por cima: mãos apoiadas no joelho dobrado, cotovelos para fora
+    arms = []
+    for sx, tx, ty, fora in ((hx - 102, knx - 20, kny - 14, -1), (hx + 102, knx + 22, kny - 18, 1)):
+        sy = hy - 196
+        o, fa = _ik_frente(sx, sy, tx, hy + (ty - hy) / k, fora)
+        ex, ey = _pt(sx, sy, o, 118)
+        mx, my = _pt(ex, ey, fa, 108)
+        arms.append(peca(ex, ey, fa, 108, *ANTEBRACO, cores, brilhos=((0.35, 0.4),)) + mao_frente(mx, my, fa, cores) +
+                    peca(sx, sy, o, 118, *BRACO, cores, brilhos=((0.08, 0.06), (0.5, 0.45))))
+    s.append(f'<g transform="translate(0,{hy}) scale(1,{k:.4f}) translate(0,{-hy})">{"".join(arms)}</g>')
+    return "".join(s)
+
+
 def tia_svg(vista="lado", pose=None, expressao="feliz", fundo=None, tamanho=(600, 900), abertura=None):
-    base = POSE_LADO if vista == "lado" else POSE_FRENTE
+    base = POSE_LADO if vista == "lado" else POSE_CIMA if vista == "cima" else POSE_FRENTE
     p = dict(base, **(pose or {}))
     if abertura is None and expressao == "falando" and vista == "frente":
         abertura = 1.0
-    corpo = (_lado(p, expressao, abertura) if vista == "lado" else _frente_nova(p, expressao, abertura) if vista == "frente"
+    corpo = (_lado(p, expressao, abertura) if vista == "lado" else _cima(p, expressao, abertura) if vista == "cima" else _frente_nova(p, expressao, abertura) if vista == "frente"
              else _frente_costas(p, expressao, True))
     bg = f'<rect x="-100" width="600" height="900" fill="{fundo}"/>' if fundo else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 0 600 900" width="{tamanho[0]}" height="{tamanho[1]}">'

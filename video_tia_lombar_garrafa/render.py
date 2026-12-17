@@ -328,39 +328,36 @@ def sparkle(x, y, s, op, color='#FFFFFF'):
 
 
 # ======================= VISTA DE CIMA (cópia do quadro da referência) =======================
-def topview(t):
-    """cartão escuro com a Tia vista de cima (vista 'costas' da skill girada 180°): a perna esticada
-    passa por cima da garrafa para o lado e volta, como o boneco azul da referência."""
+def topview(t, ab=None):
+    """cartão escuro com a Tia vista de cima (vista 'cima' do módulo da personagem), sentada:
+    a perna esticada passa por cima da garrafa para o lado e volta, como o boneco azul da referência."""
     o = fade(t, 13.92, 19.78, 0.12, 0.2)
     s = pop(t, 13.92, 0.35)
     if o <= 0.01:
         return ''
     u, k, done, blk = reps_at(t)
-    sw = -40 * max(0.0, u)  # abdução: a perna da direita da tela vai para fora e volta
-    br = math.sin(2 * math.pi * t / 3.4)
-    p = dict(T.POSE_FRENTE, perna_e=sw, perna_d=4, ombro_e=22 + br, ombro_d=22 - br, cotovelo_e=-55, cotovelo_d=-55)
-    tia = tia_inner('costas', p, 'feliz', None)
-    sc = 0.95
-    hip = ((150 - 200) * -sc, (499 - 480) * -sc)
-    bxy = (hip[0] + 230 * math.sin(math.radians(20)), hip[1] - 230 * math.cos(math.radians(20)))
+    sw = max(0.0, u)
+    ang = 38 * sw
+    p = dict(abre=ang, sobe=math.sin(math.pi * clamp(sw)), respira=math.sin(2 * math.pi * t / 3.4))
+    tia = tia_inner('cima', p, 'feliz', ab * 0.7 if ab is not None else None)
+    sc, ox, oy = 1.08, -30, 60  # quadril (200,505) do desenho vai para (ox,oy) do cartão
+    W_ = lambda lx, ly: (ox + (lx - 200) * sc, oy + (ly - 505) * sc)
+    jx, jy = 252, 527  # articulação do quadril da perna esticada
+    bl = W_(jx + 185 * math.sin(math.radians(19)), jy + 185 * math.cos(math.radians(19)))
     wob = 8 * spring(t, 14.45, 1, 3.0, 3.0) if t > 14.45 else 0
-    bot = (f'<g transform="translate({bxy[0]+wob:.1f},{bxy[1]:.1f})"><circle r="40" fill="#000" opacity="0.25" cx="6" cy="8"/>'
-           f'<circle r="38" fill="#9CCBFF" stroke="{NAVY}" stroke-width="5"/><circle r="26" fill="#5DA6FF"/>'
-           f'<circle r="15" fill="#FFFFFF" stroke="{NAVY}" stroke-width="4"/></g>')
-    # seta verde em arco por cima do caminho do pé
-    R_ = 380
-    pts = [(hip[0] + R_ * math.sin(math.radians(a)), hip[1] - R_ * math.cos(math.radians(a))) for a in range(4, 44, 3)]
+    bot = bottle(bl[0], bl[1] + 40, wob, 1.0)
+    pts = [W_(jx + 270 * math.sin(math.radians(a)), jy + 270 * math.cos(math.radians(a)) - 60 * math.sin(math.pi * (a - 3) / 39)) for a in range(3, 45, 3)]
     arc = 'M' + ' L'.join(f'{a:.1f},{b:.1f}' for a, b in pts)
     ex, ey = pts[-1]
     arrow = (f'<path d="{arc}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round"/>'
-             f'<path d="M{ex-26:.1f},{ey-4:.1f} L{ex:.1f},{ey:.1f} L{ex-8:.1f},{ey-26:.1f}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')
+             f'<path d="M{ex-4:.1f},{ey-26:.1f} L{ex:.1f},{ey:.1f} L{ex-24:.1f},{ey-6:.1f}" fill="none" stroke="#3BE08A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')
     out = (f'<g transform="translate(540,830) scale({0.94*s:.3f})" opacity="{o:.3f}">'
            f'<rect x="-312" y="-500" width="624" height="1000" rx="38" fill="#0B1D4F" opacity="0.94" stroke="#FFFFFF" stroke-width="6"/>'
            f'<text x="0" y="-452" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="30" fill="#9FC2FF">VISTA DE CIMA</text>'
-           f'{bot}<g transform="translate(0,0) rotate(180) scale({sc}) translate(-200,-480)">{tia}</g>{arrow}')
+           f'{bot}<g transform="translate({ox},{oy}) scale({sc}) translate(-200,-505)">{tia}</g>{arrow}')
     if 14.4 < t < 15.6:  # a garrafa quase cai: "!"
         s2 = pop(t, 14.45, 0.25) * (1 - win(t, 15.3, 15.6))
-        out += f'<g transform="translate({bxy[0]+70:.1f},{bxy[1]-60:.1f}) scale({s2:.3f}) rotate({8*math.sin(t*20):.1f})"><text text-anchor="middle" font-family="Rubik" font-weight="900" font-size="100" fill="{RED}" stroke="#FFF" stroke-width="10" paint-order="stroke">!</text></g>'
+        out += f'<g transform="translate({bl[0]+70:.1f},{bl[1]-50:.1f}) scale({s2:.3f}) rotate({8*math.sin(t*20):.1f})"><text text-anchor="middle" font-family="Rubik" font-weight="900" font-size="100" fill="{RED}" stroke="#FFF" stroke-width="10" paint-order="stroke">!</text></g>'
     out += '</g>'
     if t >= 17.32:
         out += pill(540, 1250, '5 REPETIÇÕES POR LADO', BLUEP, pop(t, 17.32), o, 34)
@@ -731,7 +728,7 @@ def render_frame(n):
             ka = math.radians(p['coxa_f'])
             overlay.append(callout(t, 12.6, 13.85, cam.sc(pl.w(210 + 250 * math.sin(ka), 520)), (760, 640), 'PERNA ESTICADA', GREEN, 'ok'))
             if 13.92 <= t < 19.9:
-                overlay.append(topview(t))
+                overlay.append(topview(t, ab))
         if sc == 'flexor':
             overlay.append(callout(t, 21.3, 22.62, S(232, 470), (560, 560), 'FLEXORES DO QUADRIL', PURPLE))
             overlay.append(callout(t, 23.66, 26.3, S(262, 490), (790, 470), 'MOVE AS PERNAS', BLUEP))
