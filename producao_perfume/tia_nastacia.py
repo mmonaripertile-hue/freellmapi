@@ -236,10 +236,10 @@ def boca_lado(x, y, expressao, abertura=None):
     """Boca de perfil animada (adaptação): None = boca da expressão; 0..1 = boca abrindo/fechando de perfil."""
     if abertura is None:
         return boca(x, y, expressao)
-    a = max(0.0, min(1.0, abertura))
+    a = max(0.0, min(1.0, abertura)); k = BOCA[0]
     if a < 0.06:
         return f'<path d="M{x-8},{y+1} Q{x-1},{y+5} {x+6},{y-1}" fill="none" stroke="{C["boca"]}" stroke-width="4.5" stroke-linecap="round"/>'
-    return f'<ellipse cx="{x+1}" cy="{y+2}" rx="{4.5+1.5*a:.1f}" ry="{1.8+6.4*a:.1f}" fill="{C["boca"]}"/>'
+    return f'<ellipse cx="{x+1}" cy="{y+2}" rx="{(4.5+1.5*a)*k:.1f}" ry="{(1.8+6.4*a)*k:.1f}" fill="{C["boca"]}"/>'
 
 
 def argola(x, y, r=16):
@@ -368,6 +368,61 @@ def _gluteo(px, py, coxa, brilho=False, k=0.35):
             f'<path d="{d}" fill="{C["short"]}" stroke="{C["short"]}" stroke-width="{SW}" stroke-linejoin="round"/>{luz}</g>')
 
 
+# ---------------- ROUPA OPCIONAL: VESTIDO (mesmo estilo inflado; rosto, corpo e acessórios iguais) ----------------
+_ROUPA = ["regata"]
+VESTIDO = {"regata": "#14876A", "regata_sombra": "#0E6650", "regata_brilho": "#5CCBA3", "vies": "#F3CD25",
+           "contorno_regata": "#063F31", "short": "#0E6650", "short_luz": "#14876A", "faixa": "#0E6650",
+           "contorno_short": "#063F31", "tenis": "#F3CD25", "sola": "#B88A0E", "tenis_risco": "#FEF6C7",
+           "contorno_tenis": "#8A5A08"}
+
+
+def _cinto(x0, x1, y, rot=0, cx=0, cy=0):
+    m = (x0 + x1) / 2
+    return (f'<g transform="rotate({rot:.1f} {cx} {cy})"><path d="M{x0},{y} Q{m},{y+8} {x1},{y}" fill="none" stroke="#8A5A08" stroke-width="17" stroke-linecap="round"/>'
+            f'<path d="M{x0},{y} Q{m},{y+8} {x1},{y}" fill="none" stroke="#F3CD25" stroke-width="10" stroke-linecap="round"/>'
+            f'<rect x="{m-13}" y="{y-7}" width="26" height="20" rx="6" fill="#F3CD25" stroke="#8A5A08" stroke-width="4"/></g>')
+
+
+def saia_frente(hx, hy, costas=False):
+    """Saia evasê até o joelho, de frente/costas."""
+    y0, y1 = hy - 46, hy + 152
+    d = (f"M{hx-92},{y0} C{hx-100},{y0+70} {hx-128},{y1-60} {hx-140},{y1} Q{hx-70},{y1+16} {hx},{y1+6} "
+         f"Q{hx+70},{y1+16} {hx+140},{y1} C{hx+128},{y1-60} {hx+100},{y0+70} {hx+92},{y0} Z")
+    cid = _uid("sa")
+    dob = "".join(f'<path d="M{hx+dx*0.5},{y0+30} Q{hx+dx*0.8},{y1-60} {hx+dx},{y1+6}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="5" stroke-linecap="round"/>' for dx in (-70, -18, 34, 86))
+    return (f'<clipPath id="{cid}"><path d="{d}"/></clipPath><path d="{d}" fill="{C["regata"]}"/>'
+            f'<g clip-path="url(#{cid})"><path d="M{hx-150},{y0} L{hx-84},{y0} Q{hx-104},{y1-40} {hx-96},{y1+30} L{hx-160},{y1+30} Z" fill="{C["regata_sombra"]}"/>'
+            f'{dob}<ellipse cx="{hx-40}" cy="{y0+70}" rx="10" ry="40" fill="{C["regata_brilho"]}" opacity=".8"/>'
+            f'<path d="M{hx-150},{y1-4} Q{hx},{y1+14} {hx+150},{y1-4}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="10"/></g>'
+            f'<path d="{d}" fill="none" stroke="{C["contorno_regata"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
+            + _cinto(hx - 94, hx + 94, y0 - 2))
+
+
+def saia_lado(p, hx, hy):
+    """Saia de perfil: acompanha a abertura das pernas (barra entre os joelhos)."""
+    kf = _pt(hx + 8, hy + 6, p["coxa_f"], 165)[0]
+    kt = _pt(hx + 2, hy + 6, p["coxa_t"], 165)[0]
+    y0, y1 = hy - 46, hy + 152
+    fr = max(hx + 86, max(kf, kt) + 46)
+    bk = min(hx - 92, min(kf, kt) - 46)
+    d = (f"M{hx-58},{y0} C{hx-86},{y0+30} {hx-92},{hy+30} {(hx-90+bk)/2:.1f},{hy+80} L{bk:.1f},{y1} "
+         f"Q{(bk+fr)/2:.1f},{y1+16} {fr:.1f},{y1} C{(fr+hx+60)/2:.1f},{hy+60} {hx+64},{y0+50} {hx+60},{y0} Z")
+    cid = _uid("sl")
+    return (f'<clipPath id="{cid}"><path d="{d}"/></clipPath><path d="{d}" fill="{C["regata"]}"/>'
+            f'<g clip-path="url(#{cid})"><path d="M{hx-130},{y0} L{hx-40},{y0} Q{hx-60},{hy+60} {bk+30:.1f},{y1+20} L{hx-200},{y1+20} Z" fill="{C["regata_sombra"]}"/>'
+            f'<path d="M{hx},{y0+30} Q{hx+10},{hy+80} {(hx+fr)/2:.1f},{y1+8}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="5" stroke-linecap="round"/>'
+            f'<ellipse cx="{hx+28}" cy="{y0+70}" rx="9" ry="38" fill="{C["regata_brilho"]}" opacity=".8"/>'
+            f'<path d="M{bk-20:.1f},{y1-4} Q{(bk+fr)/2:.1f},{y1+14} {fr+20:.1f},{y1-4}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="10"/></g>'
+            f'<path d="{d}" fill="none" stroke="{C["contorno_regata"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
+            + _cinto(hx - 60, hx + 62, y0 - 2, p["tronco"], hx, hy))
+
+
+def colar(hx, y0):
+    return (f'<path d="M{hx-30},{y0} Q{hx},{y0+42} {hx+30},{y0}" fill="none" stroke="#B88A0E" stroke-width="5" stroke-linecap="round"/>'
+            f'<path d="M{hx-30},{y0} Q{hx},{y0+42} {hx+30},{y0}" fill="none" stroke="#F3CD25" stroke-width="2.5" stroke-linecap="round"/>'
+            f'<path d="M{hx},{y0+19} Q{hx+9},{y0+30} {hx},{y0+38} Q{hx-9},{y0+30} {hx},{y0+19} Z" fill="#F3CD25" stroke="#8A5A08" stroke-width="3"/>')
+
+
 def _lado(p, expressao, abertura=None):
     hx, hy = 200, 505
     tr = p["tronco"]
@@ -395,6 +450,8 @@ def _lado(p, expressao, abertura=None):
     s.insert(1, gl(hx + 2, hy + 3, p["coxa_t"], False))   # glúteo da perna de trás, logo depois dela
     s.append(gl(hx + 8, hy + 6, p["coxa_f"], True))        # glúteo da perna da frente, por cima da coxa
     s.append(f'<g transform="translate({hx},{hy}) rotate({tr}) scale(1.3,1)"><path d="M-46,-48 Q0,-38 44,-48 L44,-36 Q0,-28 -46,-36 Z" fill="#2A2A38"/></g>')
+    if _ROUPA[0] == "vestido":
+        s.append(saia_lado(p, hx, hy))
     nx, ny = _pt(hx, hy, 180 - tr, 318)
     s.append(f'<g transform="translate({nx+4:.1f},{ny:.1f}) scale(1.3)">{cabeca_lado(0, 0, expressao, abertura)}</g>')
     s.append(braco(sx + 4, sy + 8, p["ombro_f"], p["cotovelo_f"]))
@@ -464,6 +521,8 @@ def _frente_costas(p, expressao, costas):
            f'<path d="M46,-214 L62,-206" stroke="{C["vies"]}" stroke-width="8" stroke-linecap="round"/>')
     s.append(short_frente(hx, hy, True))
     s.append(f'<g transform="translate({hx},{hy}) scale(1.22,1)">{tr}</g>')
+    if _ROUPA[0] == "vestido":
+        s.append(saia_frente(hx, hy, True))
     cores = (C["pele"], C["pele_sombra"], C["pele_brilho"])
     for lado, sx, sgn in (("e", hx - 96, -1), ("d", hx + 96, 1)):
         # ombro + = abre o braço para fora/para cima (90 = horizontal, 170 = para o alto)
@@ -492,11 +551,15 @@ def laco_frente(bx, by):
             + margarida(bx + 34, by - 22, 5) + margarida(bx + 40, by - 2, 5))
 
 
+BOCA = [1.0]  # escala da boca (maior em planos abertos, para a fala ficar bem marcada)
+
+
 def boca_frente(x, y, abertura=None):
     """abertura None = calada (arquinho); 0..1 = falando (bolinha: 0 pequena, 1 grande)."""
+    k = BOCA[0]
     if abertura is None:
-        return f'<path d="M{x-12},{y-2} Q{x},{y+5} {x+12},{y-2}" fill="none" stroke="{C["boca"]}" stroke-width="4.5" stroke-linecap="round"/>'
-    r = 3.5 + 6.5 * max(0.0, min(1.0, abertura))
+        return f'<path d="M{x-12*k:.1f},{y-2} Q{x},{y+5*k:.1f} {x+12*k:.1f},{y-2}" fill="none" stroke="{C["boca"]}" stroke-width="{4.5*min(k,1.3):.1f}" stroke-linecap="round"/>'
+    r = (3.5 + 6.5 * max(0.0, min(1.0, abertura))) * k
     return f'<circle cx="{x}" cy="{y+1}" r="{r:.1f}" fill="{C["boca"]}"/>'
 
 
@@ -577,6 +640,8 @@ def _frente_nova(p, expressao, abertura=None):
         f'<ellipse cx="-30" cy="-168" rx="8" ry="16" fill="{C["regata_brilho"]}"/>')
     s.append(short_frente(hx, hy, False))
     s.append(f'<g transform="translate({hx},{hy}) scale(1.22,1)">{tr}</g>')
+    if _ROUPA[0] == "vestido":
+        s.append(saia_frente(hx, hy))
     cores = (C["pele"], C["pele_sombra"], C["pele_brilho"])
     for lado, sx, sgn in (("e", hx - 96, -1), ("d", hx + 96, 1)):
         o = p["ombro_" + lado] * sgn
@@ -589,10 +654,21 @@ def _frente_nova(p, expressao, abertura=None):
             s.append(mao_frente(hx2, hy2, o + c, cores, -sgn, modo=m))
             s.append(peca(sx, sy, o, 118, *BRACO, cores, brilhos=((0.08, 0.06), (0.5, 0.45)), extra_dentro=MUS_BRACO, modo=m))
     s.append(f'<g transform="translate({hx},{hy - 318}) scale(1.3)">{cabeca_frente_nova(0, 0, expressao, abertura)}</g>')
+    if _ROUPA[0] == "vestido":
+        s.append(colar(hx, hy - 212))
     return f'<g transform="translate(0,{_dy_chao(p, hy):.2f})">' + "".join(s) + '</g>'
 
 
-def tia_svg(vista="lado", pose=None, expressao="feliz", fundo=None, tamanho=(600, 900), abertura=None):
+def tia_svg(vista="lado", pose=None, expressao="feliz", fundo=None, tamanho=(600, 900), abertura=None, roupa="regata"):
+    """roupa: "regata" (padrão) ou "vestido" (vestido evasê verde-esmeralda com alças e cinto dourados, colar e sapatilha dourada)."""
+    if roupa == "vestido":
+        antigo = dict(C)
+        C.update(VESTIDO); _ROUPA[0] = "vestido"
+        try:
+            out = tia_svg(vista, pose, expressao, fundo, tamanho, abertura)
+        finally:
+            C.clear(); C.update(antigo); _ROUPA[0] = "regata"
+        return out.replace("#2A2A38", "#0E6650")
     base = POSE_LADO if vista == "lado" else POSE_FRENTE
     if pose == "andando":
         pose = POSE_LADO_ANDANDO

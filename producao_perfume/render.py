@@ -5,6 +5,7 @@ import numpy as np
 from multiprocessing import Pool
 import tia_nastacia as tn
 import ik
+import homem
 from PIL import ImageFont
 
 MP3 = sys.argv[1]
@@ -99,14 +100,58 @@ def scene(t):
     return v
 
 # câmera: (t, u, v, z, transição(s), deriva de zoom por s)
-CAM = [(0, 200, 240, 1.7, 0, .03), (2.62, 200, 318, 2.75, 0, .02), (5.14, 200, 208, 2.9, 0, .09), (9.12, 200, 335, 1.75, 0, .01),
+CAM = [(0, 200, 240, 1.7, 0, .03), (2.62, 200, 318, 2.75, 0, .02), (5.14, 317, 468, 0.98, 0, .004), (8.25, 200, 225, 2.1, .55, .02), (9.12, 200, 335, 1.75, 0, .01),
        (12.98, 200, 300, 2.1, .45, .02), (15.74, 200, 295, 2.6, 0, .03), (24.88, 200, 255, 2.5, 0, .03), (27.82, 200, 430, 1.3, 0, 0),
-       (30.52, 200, 350, 1.85, 0, .01), (34.3, 200, 320, 2.15, .4, .01), (35.76, 200, 300, 1.6, 0, .01), (41.86, 222, 212, 2.55, 0, .02),
+       (30.52, 200, 350, 1.85, 0, .01), (32.64, 290, 450, 1.0, 0, .004), (34.2, 290, 330, 1.42, .45, .01), (35.76, 200, 300, 1.6, 0, .01), (41.86, 222, 212, 2.55, 0, .02),
        (46.3, 205, 222, 2.3, .5, .01), (49.92, 200, 385, 2.35, 0, .02), (56.3, 200, 420, 1.22, 0, .005), (60.5, 200, 340, 1.6, .5, .01),
        (64.22, 200, 270, 2.3, 0, .03), (67.08, 200, 290, 2.85, 0, 0), (67.5, 200, 480, 1.0, 1.9, 0), (69.55, 200, 360, 1.6, .42, .02)]
 
 def walk_dx(t):
-    return (t - 27.82) * 300 - 380 if 27.82 <= t < 30.52 else 0.0
+    if 27.82 <= t < 30.52: return (t - 27.82) * 300 - 380
+    if 5.14 <= t < 9.12: return -170.0   # cena do homem passando
+    if 32.64 <= t < 35.76: return -130.0  # cena do abraço
+    return 0.0
+
+def eout(x): x = cl(x); return 1 - (1 - x) ** 2
+
+def man_state(t):
+    """(vista, x no mundo, virado p/ esquerda?, pose, expressão, inclinação da cabeça, escala, chão, cheiro, squash)"""
+    if 5.14 <= t < 9.12:
+        x = 1350 - max(0, t - 5.3) * 470
+        p = tn.pose_caminhada(2 * math.pi * (t - 5.3) / 0.9, 1.0)
+        return ("lado", x, True, p, "feliz", -6 * eback((t - 6.0) / .4), 0.94, 1598, 0, 1)
+    if 32.64 <= t < 35.76:
+        if t < 33.92:
+            x = 1400 - 730 * eout((t - 32.64) / 1.21)
+            amp = 1 - cl((t - 33.45) / .4)
+            p = tn.pose_caminhada(2 * math.pi * (t - 32.64) / 0.9, amp)
+            sq = 1 - cl((t - 33.85) / .07) * .85
+            return ("lado", x, True, p, "feliz", 0, 1.0, 1628, 0, sq)
+        e = antic((t - 34.1) / .45)
+        p = dict(ombro_e=6 + 52 * e, cotovelo_e=6 - 56 * e, ombro_d=6 + 2 * math.sin(t * 1.6), cotovelo_d=8)
+        ex = "satisfeita" if t > 34.5 else "feliz"
+        ch = cl((t - 34.5) / .2) * (0.6 + 0.4 * math.sin(t * 14))
+        return ("frente", 670, False, p, ex, -9 * eio((t - 34.2) / .4), 1.0, 1628, ch, .15 + .85 * cl((t - 33.92) / .08))
+    return None
+
+def man_svg(t):
+    st = man_state(t)
+    if not st: return "", ""
+    v, x, left, p, ex, tilt, sc, gy, ch, sq = st
+    body = homem.lado(p, ex, tilt) if v == "lado" else homem.frente(p, ex, tilt, ch)
+    body = homem.sombra() + body
+    if left: body = f'<g transform="translate(400,0) scale(-1,1)">{body}</g>'
+    k = K * sc
+    br = 0.006 * math.sin(2 * math.pi * t / 3.1)
+    g = (f'<g transform="translate({x:.1f},{gy}) scale({sq:.3f},{1 + br:.4f}) translate({-x:.1f},{-gy})">'
+         f'<g transform="translate({x - 200 * k:.1f},{gy - 860 * k:.1f}) scale({k:.4f})">{body}</g></g>')
+    post = ""
+    if v == "frente" and t > 34.35:  # mão dele no ombro dela (braço passando por trás)
+        tx, ty = 540 + walk_dx(t) - 200 * K, 1640 - 860 * K
+        s_ = eback((t - 34.35) / .25)
+        post = (f'<g transform="translate({tx:.1f},{ty:.1f}) scale({K})"><g transform="translate(302,300) scale({s_:.3f}) translate(-302,-300)">'
+                f'{homem.mao_no_ombro(302, 300, -30)}</g></g>')
+    return g, post
 
 def cam_at(t):
     def val(i, tt):
@@ -140,7 +185,7 @@ POINT = dict(ombro_d=150, cotovelo_d=20)
 WAVE = dict(ombro_d=125, cotovelo_d=30)
 BIC = dict(ombro_e=90, cotovelo_e=90, ombro_d=90, cotovelo_d=90)
 # (t, pose, corte?)
-PTRACK = [(0, HOLD, 1), (2.62, {}, 1), (9.12, HOLD, 1), (12.98, {}, 0), (30.52, {}, 1), (34.35, HUG, 0), (35.76, WRIST, 1),
+PTRACK = [(0, HOLD, 1), (2.62, {}, 1), (9.12, HOLD, 1), (12.98, {}, 0), (30.52, {}, 1), (32.64, {}, 1), (34.15, dict(ombro_d=26, cotovelo_d=34), 0), (35.76, WRIST, 1),
           (37.9, RUB, 0), (39.45, WRIST, 0), (40.9, {}, 0), (49.92, {}, 1), (56.3, {}, 1), (56.4, POINT, 0), (57.9, {}, 0),
           (60.55, WAVE, 0), (62.0, {}, 0), (64.22, RUB, 1), (67.08, {}, 1), (69.5, BIC, 0)]
 
@@ -194,17 +239,19 @@ def expr(t):
 
 def tia_group(t, view):
     a = abertura(t)
+    zc = cam_at(t)[2]
+    tn.BOCA[0] = 1.45 if zc < 1.3 else 1.2 if zc < 1.8 else 1.0
     tilt = 0.0
     if view == "andando":
-        p = tn.pose_caminhada(2 * math.pi * (t - 27.82) / 1.05, 0.85); svg = tn.tia_svg("lado", p, expr(t), abertura=a)
+        p = tn.pose_caminhada(2 * math.pi * (t - 27.82) / 1.05, 0.85); svg = tn.tia_svg("lado", p, expr(t), abertura=a, roupa="vestido")
     elif view == "lado":
-        p = pose_lado(t); svg = tn.tia_svg("lado", p, expr(t), abertura=a)
+        p = pose_lado(t); svg = tn.tia_svg("lado", p, expr(t), abertura=a, roupa="vestido")
     elif view == "costas":
         p = full({}); p["ombro_e"] += 2 * math.sin(t * 1.4); p["ombro_d"] += 2 * math.sin(t * 1.4 + 1)
-        svg = tn.tia_svg("costas", p, "feliz")
+        svg = tn.tia_svg("costas", p, "feliz", roupa="vestido")
         tilt = 2.5 * math.sin((t - 24.88) * 1.6)
     else:
-        p = pose_frente(t); svg = tn.tia_svg("frente", p, expr(t), abertura=a)
+        p = pose_frente(t); svg = tn.tia_svg("frente", p, expr(t), abertura=a, roupa="vestido")
         if 5.9 < t < 8.9: tilt = 5 * eback((t - 5.9) / .5) * (1 - eio((t - 8.3) / .5))  # "ninguém pergunta" — cabeça de lado
     inner = svg[svg.index(">") + 1: svg.rindex("</svg>")]
     dx = walk_dx(t)
@@ -506,7 +553,7 @@ def frame(n):
             scr.append(glow(x, y, 170 + 15 * math.sin(t * 5), cl((t - 31.7) / .4) * .9) + sparkles(x, y, t, 31.7, 120, 6, int(u)))
         if t > 34.58:
             for k_ in range(5):
-                hx_, hy_ = SU(120 + k_ * 40, 110)
+                hx_, hy_ = SU(250 + k_ * 45, 95)
                 ph = (t - 34.58 - k_ * .1)
                 scr.append(G(hx_, hy_ - 60 * ph, pop(t, 34.58 + k_ * .1) * (1.1 + .15 * math.sin(t * 8 + k_)), heart(), rot=-20 + k_ * 10))
             scr.append(pill(540, 1180, pop(t, 34.6), "NO ABRAÇO", "#22AA64", 46))
@@ -611,8 +658,9 @@ def frame(n):
     # ---------- montagem ----------
     fx, fy, z = c
     camT = f'translate({AX},{AY}) scale({z:.4f}) translate({-fx:.2f},{-fy:.2f})'
+    mpre, mpost = man_svg(t)
     world = "" if view in ("frasco", "frasco2") else (
-        f'<g transform="{camT}">{floor_world(t, walk_dx(t))}{"".join(wpre)}{tiag}{"".join(wpost)}</g>')
+        f'<g transform="{camT}">{floor_world(t, walk_dx(t))}{"".join(wpre)}{mpre}{tiag}{mpost}{"".join(wpost)}</g>')
     # título fixo
     title = None
     if 2.62 <= t < 19.9: title = "O ERRO DO PERFUME"
@@ -690,6 +738,8 @@ def sfx_bank():
     B["ticktock"] = tk
     t = tl(.45); B["rub"] = bp(rng.normal(0, 1, len(t)), 800, 4000) * np.abs(np.sin(2 * np.pi * 5.5 * t))
     t = tl(.3); B["hit"] = sine_sweep(160, 50, .3, .5) * np.exp(-t * 12) + bp(rng.normal(0, 1, len(t)), 2000, 8000) * np.exp(-t * 40) * .4
+    t = tl(.09); B["step"] = bp(rng.normal(0, 1, len(t)), 300, 3000) * np.exp(-t * 60) + .6 * np.sin(2 * np.pi * 110 * t) * np.exp(-t * 50)
+    t = tl(.22); B["sniff"] = bp(rng.normal(0, 1, len(t)), 1200, 6000) * np.sin(np.pi * t / .22) ** 2
     t = tl(.12); B["blip"] = sine_sweep(500, 1400, .12) * np.exp(-t * 15)
     return B
 
@@ -707,7 +757,9 @@ SFX = [(0.0, "boom", -6), (0.02, "whoosh", -10)] + [(0.38 + i * .08, "tick", -10
     (58.5, "pop", -12), (59.7, "pop", -12), (60.6, "whoosh", -10), (61.6, "pop", -12), (62.3, "whoosh", -12), (62.5, "spray", -9),
     (62.85, "spray", -9), (63.2, "spray", -9), (63.55, "spray", -8), (63.0, "pop", -12), (64.22, "whoosh", -12), (65.12, "poof", -9),
     (65.76, "ticktock", -14), (66.0, "buzz", -15), (66.42, "wahwah", -9), (67.08, "whoosh", -11), (69.55, "whoosh", -11),
-    (69.7, "confetti", -9), (69.72, "fanfare", -13)]
+    (69.7, "confetti", -9), (69.72, "fanfare", -13)] + [
+    (5.3 + i * .45, "step", -17) for i in range(8)] + [(32.64 + i * .45, "step", -16) for i in range(3)] + [
+    (33.86, "whoosh", -17), (34.5, "sniff", -12), (34.78, "sniff", -12), (35.05, "sniff", -13)]
 
 def music(n):
     rng = np.random.default_rng(5)
