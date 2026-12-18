@@ -128,7 +128,7 @@ def man_state(t):
             sq = 1 - cl((t - 33.85) / .07) * .85
             return ("lado", x, True, p, "feliz", 0, 1.0, 1628, 0, sq)
         e = antic((t - 34.1) / .45)
-        p = dict(ombro_e=6 + 52 * e, cotovelo_e=6 - 56 * e, ombro_d=6 + 2 * math.sin(t * 1.6), cotovelo_d=8)
+        p = dict(ombro_e=6 + 52 * e, cotovelo_e=6 - 56 * e, ombro_d=6, cotovelo_d=8)
         ex = "satisfeita" if t > 34.5 else "feliz"
         ch = cl((t - 34.5) / .2) * (0.6 + 0.4 * math.sin(t * 14))
         return ("frente", 670, False, p, ex, -9 * eio((t - 34.2) / .4), 1.0, 1628, ch, .15 + .85 * cl((t - 33.92) / .08))
@@ -142,7 +142,7 @@ def man_svg(t):
     body = homem.sombra() + body
     if left: body = f'<g transform="translate(400,0) scale(-1,1)">{body}</g>'
     k = K * sc
-    br = 0.006 * math.sin(2 * math.pi * t / 3.1)
+    br = 0.003 * math.sin(2 * math.pi * t / 3.6)
     g = (f'<g transform="translate({x:.1f},{gy}) scale({sq:.3f},{1 + br:.4f}) translate({-x:.1f},{-gy})">'
          f'<g transform="translate({x - 200 * k:.1f},{gy - 860 * k:.1f}) scale({k:.4f})">{body}</g></g>')
     post = ""
@@ -165,11 +165,10 @@ def cam_at(t):
     i = max(j for j in range(len(CAM)) if CAM[j][0] <= t)
     u, v, z = val(i, t)
     t0, tr = CAM[i][0], CAM[i][4]
-    if tr == 0: z *= 1 + 0.07 * math.exp(-(t - t0) / 0.11)  # punch-in no corte
+    if tr == 0: z *= 1 + 0.035 * math.exp(-(t - t0) / 0.12)  # punch-in no corte
     dx = walk_dx(t)
-    fx = 540 + dx + (u - 200) * K + 3 * math.sin(t * .9) + 2 * math.sin(t * 2.3)
-    fy = 1640 + (v - 860) * K + 3 * math.sin(t * .7 + 1)
-    z *= 1 + 0.006 * math.sin(t * .5)
+    fx = 540 + dx + (u - 200) * K
+    fy = 1640 + (v - 860) * K
     return fx, fy, z
 
 def W_(u, v, dx=0.0): return 540 + dx + (u - 200) * K, 1640 + (v - 860) * K
@@ -207,23 +206,23 @@ def pose_frente(t):
     for side, gi in (("e", 0), ("d", 1)):
         free = abs(cur["cotovelo_" + side]) < 40 and cur["ombro_" + side] < 30
         f = 1.0 if free else 0.3
-        cur["ombro_" + side] += f * 6 * g[gi] + 1.5 * math.sin(t * 1.7 + gi)
-        cur["cotovelo_" + side] += f * 18 * g[gi]
+        cur["ombro_" + side] += f * 3 * g[gi]
+        cur["cotovelo_" + side] += f * 8 * g[gi]
     if 38.25 < t < 39.2:  # esfregando
-        r = 12 * math.sin((t - 38.25) * 2 * math.pi * 5.5)
+        r = 9 * math.sin((t - 38.25) * 2 * math.pi * 5.5)
         cur["cotovelo_e"] += r; cur["cotovelo_d"] -= r
     if 60.6 < t < 61.95:  # tchauzinho
         cur["cotovelo_d"] += 22 * math.sin((t - 60.6) * 2 * math.pi * 2.6)
     if t >= 69.95:  # bíceps pulsando
-        b = 7 * math.sin((t - 69.95) * 2 * math.pi * 1.6)
+        b = 4 * math.sin((t - 69.95) * 2 * math.pi * 1.2)
         cur["cotovelo_e"] += b; cur["cotovelo_d"] += b
     return cur
 
 def pose_lado(t):
     p = dict(tn.POSE_LADO)
     g = sum(beat(t - kt) for kt in KEYTIMES if kt - .1 < t < kt + .9)
-    p["ombro_f"] = 6 * g + 2 * math.sin(t * 1.5); p["cotovelo_f"] = 14 + 22 * g
-    p["ombro_t"] = -2 + 1.5 * math.sin(t * 1.3)
+    p["ombro_f"] = 3 * g; p["cotovelo_f"] = 14 + 9 * g
+    p["ombro_t"] = -2
     return p
 
 random.seed(7)
@@ -247,17 +246,16 @@ def tia_group(t, view):
     elif view == "lado":
         p = pose_lado(t); svg = tn.tia_svg("lado", p, expr(t), abertura=a, roupa="vestido")
     elif view == "costas":
-        p = full({}); p["ombro_e"] += 2 * math.sin(t * 1.4); p["ombro_d"] += 2 * math.sin(t * 1.4 + 1)
+        p = full({})
         svg = tn.tia_svg("costas", p, "feliz", roupa="vestido")
-        tilt = 2.5 * math.sin((t - 24.88) * 1.6)
     else:
         p = pose_frente(t); svg = tn.tia_svg("frente", p, expr(t), abertura=a, roupa="vestido")
         if 5.9 < t < 8.9: tilt = 5 * eback((t - 5.9) / .5) * (1 - eio((t - 8.3) / .5))  # "ninguém pergunta" — cabeça de lado
     inner = svg[svg.index(">") + 1: svg.rindex("</svg>")]
     dx = walk_dx(t)
-    br = 0.007 * math.sin(2 * math.pi * t / 3.4)
-    bob = -2.5 * (a or 0)
-    sway = 0.5 * math.sin(t * 1.25) + tilt
+    br = 0.003 * math.sin(2 * math.pi * t / 3.6)  # respiração bem sutil
+    bob = 0.0
+    sway = tilt
     tx, ty = 540 + dx - 200 * K, 1640 - 860 * K
     fx, fy = 540 + dx, 1640
     return (f'<g transform="translate({fx:.1f},{fy + bob:.1f}) rotate({sway:.2f}) scale({1 - br * .4:.4f},{1 + br:.4f}) translate({-fx:.1f},{-fy:.1f})">'
@@ -462,7 +460,7 @@ def frame(n):
     # frasco na mão (frente)
     if view == "frente" and pose is not None and pose["cotovelo_d"] < -90 and (t < 2.62 or 9.12 <= t < 12.98):
         hx, hy = ik.hand(pose, "d"); bx, by = W_(hx, hy)
-        rot = -8 + 4 * math.sin(t * 2)
+        rot = -8
         wpost.append(G(bx - 4, by - 6, 0.36, bottle(0.8), rot=rot))
         nzx, nzy = bx - 4 + 0.36 * 210 * math.sin(math.radians(rot)), by - 6 - 0.36 * 214
         tx_, ty_ = W_(200, 290)

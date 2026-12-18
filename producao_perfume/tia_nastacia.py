@@ -389,11 +389,9 @@ def saia_frente(hx, hy, costas=False):
     d = (f"M{hx-92},{y0} C{hx-100},{y0+70} {hx-128},{y1-60} {hx-140},{y1} Q{hx-70},{y1+16} {hx},{y1+6} "
          f"Q{hx+70},{y1+16} {hx+140},{y1} C{hx+128},{y1-60} {hx+100},{y0+70} {hx+92},{y0} Z")
     cid = _uid("sa")
-    dob = "".join(f'<path d="M{hx+dx*0.5},{y0+30} Q{hx+dx*0.8},{y1-60} {hx+dx},{y1+6}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="5" stroke-linecap="round"/>' for dx in (-70, -18, 34, 86))
     return (f'<clipPath id="{cid}"><path d="{d}"/></clipPath><path d="{d}" fill="{C["regata"]}"/>'
             f'<g clip-path="url(#{cid})"><path d="M{hx-150},{y0} L{hx-84},{y0} Q{hx-104},{y1-40} {hx-96},{y1+30} L{hx-160},{y1+30} Z" fill="{C["regata_sombra"]}"/>'
-            f'{dob}<ellipse cx="{hx-40}" cy="{y0+70}" rx="10" ry="40" fill="{C["regata_brilho"]}" opacity=".8"/>'
-            f'<path d="M{hx-150},{y1-4} Q{hx},{y1+14} {hx+150},{y1-4}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="10"/></g>'
+            f'<ellipse cx="{hx-40}" cy="{y0+70}" rx="10" ry="40" fill="{C["regata_brilho"]}" opacity=".8"/></g>'
             f'<path d="{d}" fill="none" stroke="{C["contorno_regata"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
             + _cinto(hx - 94, hx + 94, y0 - 2))
 
@@ -410,9 +408,7 @@ def saia_lado(p, hx, hy):
     cid = _uid("sl")
     return (f'<clipPath id="{cid}"><path d="{d}"/></clipPath><path d="{d}" fill="{C["regata"]}"/>'
             f'<g clip-path="url(#{cid})"><path d="M{hx-130},{y0} L{hx-40},{y0} Q{hx-60},{hy+60} {bk+30:.1f},{y1+20} L{hx-200},{y1+20} Z" fill="{C["regata_sombra"]}"/>'
-            f'<path d="M{hx},{y0+30} Q{hx+10},{hy+80} {(hx+fr)/2:.1f},{y1+8}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="5" stroke-linecap="round"/>'
-            f'<ellipse cx="{hx+28}" cy="{y0+70}" rx="9" ry="38" fill="{C["regata_brilho"]}" opacity=".8"/>'
-            f'<path d="M{bk-20:.1f},{y1-4} Q{(bk+fr)/2:.1f},{y1+14} {fr+20:.1f},{y1-4}" fill="none" stroke="{C["regata_sombra"]}" stroke-width="10"/></g>'
+            f'<ellipse cx="{hx+28}" cy="{y0+70}" rx="9" ry="38" fill="{C["regata_brilho"]}" opacity=".8"/></g>'
             f'<path d="{d}" fill="none" stroke="{C["contorno_regata"]}" stroke-width="{SW}" stroke-linejoin="round"/>'
             + _cinto(hx - 60, hx + 62, y0 - 2, p["tronco"], hx, hy))
 

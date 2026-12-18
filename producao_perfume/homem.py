@@ -5,13 +5,13 @@ import math
 import tia_nastacia as tn
 from tia_nastacia import peca, _pt, _lerp, SW, CHAO
 
-H = dict(pele="#C68456", pele_s="#A0653B", pele_b="#E8B285", cont="#57301A",
-         pele_t="#A86F45", pele_ts="#875531", pele_tb="#C98F66",
+H = dict(pele="#D1631E", pele_s="#A8431F", pele_b="#F0A06A", cont="#6E2A10",  # mesmo tom de pele da Tia
+         pele_t="#A9481A", pele_ts="#86361A", pele_tb="#C8703C",
          terno="#22305A", terno_s="#172246", terno_b="#3D5394", cont_t="#0A1230",
          terno_t="#1A2549", terno_ts="#111A38", terno_tb="#2E3F73",
          camisa="#F6F3EA", cont_c="#A9A390", grav="#A11F37", grav_s="#78152A",
          cabelo="#1E130D", barba="#2C1C12", sapato="#4A2A16", sapato_b="#80522F", sola="#1E1209",
-         olho="#140C0C", blush="#D9785A", ouro="#F3CD25")
+         olho="#140C0C", blush="#E8553A", ouro="#F3CD25")
 HX, HY = 200, 495
 
 
