@@ -353,9 +353,9 @@ DEFS = ('<defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset
         '<radialGradient id="vinh" cx="0.5" cy="0.45" r="0.75"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs>')
 
 # ------------------------------------------------------------------ mergulho de lado (IK: mãos presas na borda, pés presos no chão)
-PE_DOBRADO = (447, 836, 0.0)
-PE_ESTICADO = (492, 824, 28.0)
-QUADRIL_CIMA = (234, 616)
+PE_DOBRADO = (470, 836, 0.0)
+PE_ESTICADO = (512, 824, 28.0)
+QUADRIL_CIMA = (252, 608)
 PE_SENTADA = (330, 836, 0.0)
 
 def _pose_ik(hip, tr, af, at, pe_f, pe_t, levantar=0.0, mao_dx=0.0, mao_dy=0.0):
@@ -385,7 +385,7 @@ def _resp(t): return 1.2 * math.sin(t * 2 * math.pi / 3.4)
 def pose_mergulho(u, esticar=0.0, levantar=0.0, t=0.0):
     """u = profundidade (0 em cima, 1 embaixo, com overshoot); esticar 0..1 = joelhos dobrados -> pernas esticadas;
     levantar 0..1 = perna da frente no ar. Mãos presas na borda, pés presos no chão, tronco quase reto (como na referência)."""
-    hip = (QUADRIL_CIMA[0] - lerp(4, 15, esticar) * u, QUADRIL_CIMA[1] + 62 * u + _resp(t))
+    hip = (QUADRIL_CIMA[0] - lerp(4, 15, esticar) * u, QUADRIL_CIMA[1] + 84 * u + _resp(t))
     ax, ay, pe = (lerp(a, b, esticar) for a, b in zip(PE_DOBRADO, PE_ESTICADO))
     return _pose_ik(hip, 2 + 6 * u, (ax, ay), (ax - 10, ay), pe, pe, levantar)
 
@@ -563,23 +563,23 @@ def frame(n):
     elif c in (4, 5, 6, 8, 9):  # semanas (de lado, repetições contínuas)
         if c == 4:
             u = reps_u(t, *R5); esticar = levantar = 0; sem, dia = 1, 1
-            z, fx, fy = 1.1, 630, 950
+            z, fx, fy = 1.08, 650, 950
         elif c == 5:
             u = u_cena6(t); esticar = levantar = 0; sem, dia = 1, 1
-            z, fx, fy = 1.1, 630, 950
+            z, fx, fy = 1.08, 650, 950
             hx_, hy_ = foco(XC + 20, YS - 150); kx_, ky_ = foco(320, 590)
-            K = [(20.35, (1.1, 630, 950), "lin"), (20.95, (1.1, 630, 950), "lin"), (21.4, (1.35, hx_, hy_), "back"),
-                 (22.05, (1.35, hx_, hy_), "lin"), (22.45, (1.1, 630, 950), "io"), (23.3, (1.1, 630, 950), "lin"),
-                 (23.7, (1.3, kx_, ky_), "back"), (24.6, (1.3, kx_, ky_), "lin"), (25.05, (1.1, 630, 950), "io")]
+            K = [(20.35, (1.08, 650, 950), "lin"), (20.95, (1.08, 650, 950), "lin"), (21.4, (1.35, hx_, hy_), "back"),
+                 (22.05, (1.35, hx_, hy_), "lin"), (22.45, (1.08, 650, 950), "io"), (23.3, (1.08, 650, 950), "lin"),
+                 (23.7, (1.3, kx_, ky_), "back"), (24.6, (1.3, kx_, ky_), "lin"), (25.05, (1.08, 650, 950), "io")]
             z, fx, fy = (keys(t, [(a, v[i_], e) for a, v, e in K]) for i_ in range(3))
         elif c == 6:
             u = reps_u(t, *R8); esticar = levantar = 0; sem, dia = 2, 8
-            z, fx, fy = 1.1, 630, 950
+            z, fx, fy = 1.08, 650, 950
         elif c == 8:
             te = wt("estenda")
             u = reps_u(t, *R10a) if t < 43.2 else (reps_u(t, *R10b) if t >= R10b[0] else 0.012 * math.sin((t - 43.2) * 3))
             esticar = bout((t - te) / 0.7, 1.4) if t >= te else 0; levantar = 0; sem, dia = 3, 15
-            z, fx, fy = keys(t, [(40.92, 1.1, "lin"), (45.6, 1.1, "lin"), (46.0, 1.4, "io"), (47.1, 1.4, "lin"), (47.5, 1.1, "io")]), 630, 950
+            z, fx, fy = keys(t, [(40.92, 1.1, "lin"), (45.6, 1.1, "lin"), (46.0, 1.4, "io"), (47.1, 1.4, "lin"), (47.5, 1.1, "io")]), 650, 950
             if 45.6 <= t < 47.5:
                 k = eio((t - 45.6) / 0.4) if t < 47.1 else 1 - eio((t - 47.1) / 0.4)
                 fx, fy = lerp(630, foco(450, 0)[0], k), lerp(950, foco(0, 760)[1], k)
@@ -589,7 +589,7 @@ def frame(n):
             esticar = 1
             levantar = keys(t, [(tl - 0.2, 0, "lin"), (tl, -0.08, "io"), (tl + 0.55, 1.0, "back")]) if t >= tl - 0.2 else 0
             sem, dia = 4, 22
-            z, fx, fy = 1.1, 630, 950
+            z, fx, fy = 1.08, 650, 950
         z *= punch(t, c)
         cam = mao_cam(t, z, fx, fy)
         glow = 0.0
