@@ -83,8 +83,7 @@ def _boca_lado(x, y, expressao, w=10):
         return _boca_orig(x, y, "feliz", w)
     h = 2.0 + 11.0 * a
     return (f'<path d="M{x-9},{y-1} Q{x+1},{y-4} {x+9},{y-3} Q{x+9},{y+h*0.7:.1f} {x+1},{y+h:.1f} Q{x-8},{y+h*0.8:.1f} {x-9},{y-1} Z" '
-            f'fill="#3A1208" stroke="{tn.C["boca"]}" stroke-width="3" stroke-linejoin="round"/>'
-            f'<ellipse cx="{x+1}" cy="{y+h*0.72:.1f}" rx="{4+2*a:.1f}" ry="{1+h*0.22:.1f}" fill="#C2412E"/>')
+            f'fill="#3A1208" stroke="{tn.C["boca"]}" stroke-width="3" stroke-linejoin="round"/>')
 tn.boca = _boca_lado
 
 SOMBRA = f'<ellipse cx="200" cy="{tn.CHAO}" rx="120" ry="12" fill="#000" opacity="0.18"/>'
