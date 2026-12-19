@@ -63,28 +63,28 @@ def ease_io(x): x = clamp(x); return x * x * (3 - 2 * x)
 def ease_out(x): x = clamp(x); return 1 - (1 - x) ** 3
 def back_out(x, s=1.7):
     x = clamp(x); x -= 1; return x * x * ((s + 1) * x + s) + 1
-def antic(x, a=0.12, s=1.4):
-    """antecipação (recuo) + ida + leve overshoot"""
-    x = clamp(x)
-    if x < 0.25: return -a * math.sin(math.pi * x / 0.25 * 0.5)
-    y = (x - 0.25) / 0.75
-    return -a * (1 - ease_out(y * 1.6)) * (y < 0.625) + back_out(y, s) * (1 + 0) if True else 0
-def antic(x, a=0.10, s=1.3):
-    x = clamp(x)
-    if x < 0.22:
-        return -a * ease_io(x / 0.22)
-    y = (x - 0.22) / 0.78
-    return -a + (1 + a) * back_out(y, s)
+def spring(x, w=6.5, z=0.6):
+    """resposta de mola: parte com velocidade zero, passa um pouco do ponto e assenta (sem trancos)"""
+    if x <= 0: return 0.0
+    wd = w * math.sqrt(1 - z * z)
+    return 1 - math.exp(-z * w * x) * (math.cos(wd * x) + z * w / wd * math.sin(wd * x))
+def bump(x, a, b):
+    """0 -> 1 -> 0 suave entre a e b (derivada zero nas pontas)"""
+    if x <= a or x >= b: return 0.0
+    return math.sin(math.pi * (x - a) / (b - a)) ** 2
+def antic(x, a=0.08, s=None):
+    """antecipação (recuo suave) + ida com leve overshoot por mola"""
+    return -a * bump(x, 0, 0.32) + spring(x - 0.12)
+def blend(p1, p2, k):
+    return {kk: p1.get(kk, 0) + (p2.get(kk, p1.get(kk, 0)) - p1.get(kk, 0)) * k for kk in set(p1) | set(p2)}
 def pop(t, t0, d=0.22): return back_out((t - t0) / d, 2.2) if t >= t0 else 0.0
 def fade(t, t0, t1, fi=0.12, fo=0.18):
     if t < t0 or t > t1: return 0.0
     return clamp((t - t0) / fi) * clamp((t1 - t) / fo)
-def rep(t, period, hold=0.18):
-    """ciclo de repetição 0->1->0 com pausa no topo e na base (peso)"""
-    u = (t / period) % 1.0
-    if u < 0.5 - hold / 2: return ease_io(u / (0.5 - hold / 2))
-    if u < 0.5 + hold / 2: return 1.0 + 0.03 * math.sin(math.pi * (u - 0.5 + hold / 2) / hold)
-    return 1.0 - ease_io((u - 0.5 - hold / 2) / (0.5 - hold / 2))
+def rep(t, period, hold=None):
+    """repetição contínua 0->1->0: senoide com repouso suave no topo e na base (peso), sem trancos"""
+    c = 0.5 - 0.5 * math.cos(2 * math.pi * (t / period))
+    return c * c * (3 - 2 * c)
 def wordt(prefix, after=0):
     for w, s, e in WORDS:
         if s >= after and w.lower().startswith(prefix): return s
@@ -261,7 +261,7 @@ def place(g, cx, sole, s, flip=False):
 
 def vida(t, amp=1.0):
     """respiração e peso: retorna (escala_y, balanço)"""
-    return 1 + 0.010 * amp * math.sin(t * 2 * math.pi / 3.3), 0.7 * amp * math.sin(t * 2 * math.pi / 5.1)
+    return 1 + 0.005 * amp * math.sin(t * 2 * math.pi / 3.6), 0.18 * amp * math.sin(t * 2 * math.pi / 6.0)
 
 def tia_em_pe(g, t, cx=540, sole=SOLE, s=1.32, extra=""):
     by, sw = vida(t)
@@ -271,12 +271,12 @@ def tapete(y, x0=110, x1=970):
     return (f'<rect x="{x0}" y="{y-6}" width="{x1-x0}" height="30" rx="15" fill="#2B2A7A"/>'
             f'<rect x="{x0}" y="{y-6}" width="{x1-x0}" height="10" rx="5" fill="#4A4AB0"/>')
 
-def falar_gesto(t):
-    """gestos de mão de frente acompanhando a fala (ênfase nas palavras)"""
-    a = abertura(t) or 0
-    g = 0.5 + 0.5 * math.sin(t * 2.1)
-    return dict(ombro_e=20 + 18 * g + 6 * a, cotovelo_e=-80 + 40 * g, ombro_d=24 + 10 * (1 - g), cotovelo_d=-95,
-                perna_e=3, perna_d=3)
+P_HIP = dict(ombro_e=38, cotovelo_e=-95, ombro_d=38, cotovelo_d=-95, perna_e=3, perna_d=3)   # mãos na cintura (repouso)
+def gesto(t, t0, alvo, dur=1.0, t_volta=None):
+    """sai do repouso e vai ao gesto com mola; volta suave se t_volta"""
+    k = spring((t - t0) / dur)
+    if t_volta is not None: k *= 1 - ease_io((t - t_volta) / 0.5)
+    return blend(P_HIP, dict(P_HIP, **alvo), k)
 
 SCENES = []
 def scene(t0, t1):
@@ -300,27 +300,44 @@ T["girar"] = wordt("girar"); T["atenção2"] = wordt("atenção", 59); T["ponte"
 
 CUTS = [0, 2.90, 6.15, 8.95, 13.45, 18.25, 20.65, 23.55, 31.65, 34.05, 37.70, 43.20, 45.55, 49.95, 54.55, 59.95, 64.10, 68.95, DUR]
 
-# 1 · Gancho: Tia de lado, "GRANDE / REDONDO / EMPINADO", pulinho no "empinado"
+# 1 · Gancho: começa no close do glúteo, abre o plano; GRANDE (cresce), REDONDO (contorno), EMPINADO (pulinho + seta)
 @scene(CUTS[0], CUTS[1])
 def s1(t, l):
-    hop_k = (t - T["empinado"]) / 0.7
-    dy = 0; sq = 1.0
-    if 0 <= hop_k <= 1:
-        if hop_k < 0.2: sq = 1 - 0.07 * math.sin(math.pi * hop_k / 0.2 * 0.5)
-        elif hop_k < 0.75: dy = -70 * math.sin(math.pi * (hop_k - 0.2) / 0.55); sq = 1.04
-        else: sq = 1 - 0.06 * math.sin(math.pi * (hop_k - 0.75) / 0.25)
-    pose = dict(cotovelo_f=10, cotovelo_t=10)
-    if 0.2 <= hop_k <= 0.75: pose.update(ombro_f=-30, ombro_t=-30, joelho_f=-15, joelho_t=-15)
-    g = K.tia("lado", pose, "falando", K_ab(t))
-    world = f'<g transform="translate(0,{dy:.1f}) translate(400,{SOLE}) scale({2-sq:.3f},{sq:.3f}) translate(-400,{-SOLE})">{tia_em_pe(g, t, cx=400)}</g>'
-    world = sombra(400, SOLE, 1 - abs(dy) / 200) + world
-    hud = (pill(760, 300, "BUMBUM NA NUCA?", NAVY, t, -0.3, 99, size=36, rot=4) +
-           big_word(760, 470, "GRANDE", t, T["grande"], 99, 112, YEL, -7) +
-           big_word(780, 620, "REDONDO", t, T["redondo"], 99, 96, "#fff", 5) +
-           big_word(770, 770, "EMPINADO", t, T["empinado"], 99, 92, ORANGE, -4) +
-           impact_lines(760, 470, t, T["grande"]))
-    z = 1.1 - 0.1 * ease_out(t / 2.6)
-    return world, hud, (z, 540, 870)
+    h = (t - T["empinado"]) / 0.85
+    bend = 0.55 * bump(h, -0.05, 0.3) + 0.6 * bump(h, 0.62, 1.0)
+    dy = -60 * math.sin(math.pi * clamp((h - 0.22) / 0.42)) if 0.22 < h < 0.64 else 0.0
+    swing = bump(h, 0.0, 0.8)
+    pose = dict(tronco=10 * bend, coxa_f=28 * bend, joelho_f=-48 * bend, coxa_t=26 * bend, joelho_t=-46 * bend,
+                ombro_f=-38 * swing, cotovelo_f=10 + 12 * swing, ombro_t=-34 * swing, cotovelo_t=10 + 12 * swing)
+    cres = 1 + 0.22 * spring((t - T["grande"]) / 0.6) + 0.035 * math.sin(t * 2 * math.pi / 1.2) * (t < T["grande"])
+    g = K.tia("lado", pose, "falando", K_ab(t), over=lambda p: K.gluteo_lado(p, 1, cres))
+    CX = 420; S = 1.32
+    gx, gy = CX + (162 - 200) * S, SOLE + (514 - 860) * S
+    world = sombra(CX, SOLE, 1 - abs(dy) / 200) + f'<g transform="translate(0,{dy:.1f})">{tia_em_pe(g, t, cx=CX)}</g>'
+    # contorno "redondo" desenhado em volta do glúteo
+    if t >= T["redondo"]:
+        r = 72 * cres * S * 0.92; L = 2 * math.pi * r; k = ease_io((t - T["redondo"]) / 0.45)
+        world += (f'<circle cx="{gx:.1f}" cy="{gy+dy:.1f}" r="{r:.1f}" fill="none" stroke="{YEL}" stroke-width="9" stroke-linecap="round" '
+                  f'stroke-dasharray="{L:.1f} {L:.1f}" stroke-dashoffset="{L*(1-k):.1f}" transform="rotate(-90 {gx:.1f} {gy+dy:.1f})"/>')
+    # seta curva "empinado"
+    if t >= T["empinado"]:
+        k = ease_io((t - T["empinado"]) / 0.4); L = 260
+        world += (f'<path d="M{gx-20:.0f},{gy+150:.0f} Q{gx-150:.0f},{gy+40:.0f} {gx-70:.0f},{gy-110:.0f}" fill="none" stroke="{ORANGE}" stroke-width="14" stroke-linecap="round" '
+                  f'stroke-dasharray="{L} {L}" stroke-dashoffset="{L*(1-k):.1f}"/>')
+        if k > 0.95:
+            world += f'<path d="M{gx-70},{gy-140} L{gx-38},{gy-92} L{gx-96},{gy-96} Z" fill="{ORANGE}" stroke="{ORANGE}" stroke-width="6" stroke-linejoin="round"/>'
+    # câmera: close no glúteo no 1º quadro, abre suave
+    kz = ease_io((t - 0.25) / 1.5)
+    z = 1.75 + (1.0 - 1.75) * kz
+    fx = gx + (540 - gx) * kz; fy = gy + (870 - gy) * kz
+    sx, sy = 540 + z * (gx - fx), 960 + z * (gy - fy)
+    hud = (pill(790, 560, "BUMBUM NA NUCA?", NAVY, t, -0.3, T["grande"], size=40, rot=4) +
+           pill(sx + 250 - 60 * kz, sy - 170 + 40 * kz, "GLÚTEOS", RED, t, -0.3, T["grande"] - 0.05, size=44, rot=4) +
+           big_word(790, 470, "GRANDE", t, T["grande"], 99, 108, YEL, -7) +
+           big_word(800, 620, "REDONDO", t, T["redondo"], 99, 94, "#fff", 5) +
+           big_word(790, 770, "EMPINADO", t, T["empinado"], 99, 90, ORANGE, -4) +
+           impact_lines(790, 470, t, T["grande"]))
+    return world, hud, (z, fx, fy)
 
 def K_ab(t): return abertura(t)
 def sombra(cx, y, k=1.0, rx=190):
@@ -344,7 +361,7 @@ def s2(t, l):
 @scene(CUTS[2], CUTS[3])
 def s3(t, l):
     lean = antic((t - T["preste"]) / 0.6, 0.08, 1.4)
-    g = K.tia("frente", dict(ombro_e=38, cotovelo_e=-95, ombro_d=38, cotovelo_d=-95), "falando", K_ab(t))
+    g = K.tia("frente", P_HIP, "falando", K_ab(t))
     world = sombra(540, SOLE) + tia_em_pe(g, t)
     hud = (pill(540, 1150, "PRESTA ATENÇÃO", RED, t, T["preste"], size=50, icon="eye", rot=-3) +
            pill(540, 1255, "NESTA SEQUÊNCIA", NAVY, t, T["sequência"], size=42, rot=2) +
@@ -356,10 +373,11 @@ def s3(t, l):
 SQ_P = 1.25
 @scene(CUTS[3], CUTS[4])
 def s4(t, l):
-    k = rep(t - CUTS[3] + 0.3, SQ_P, 0.12)
-    pose = dict(tronco=38 * k, coxa_f=88 * k, joelho_f=-100 * k, coxa_t=86 * k, joelho_t=-98 * k,
-                ombro_f=95 * k, cotovelo_f=10 * (1 - k), ombro_t=88 * k, cotovelo_t=10 * (1 - k))
-    g = K.tia("lado", pose, "falando", K_ab(t))
+    k = rep(t - CUTS[3] + 0.3, SQ_P)
+    karm = rep(t - CUTS[3] + 0.3 + 0.06, SQ_P)   # braço acompanha com leve atraso (contrapeso)
+    pose = dict(tronco=42 * k, coxa_f=96 * k, joelho_f=-110 * k, coxa_t=94 * k, joelho_t=-108 * k,
+                ombro_f=92 * karm, cotovelo_f=10 * (1 - karm), ombro_t=86 * karm, cotovelo_t=10 * (1 - karm))
+    g = K.tia("lado", pose, "falando", K_ab(t), over=lambda p: K.gluteo_lado(p, 1, 1 + 0.08 * k))
     world = sombra(540, SOLE) + place(g, 520, SOLE, 1.32)
     n = int((t - CUTS[3] + 0.3 + SQ_P / 2) / SQ_P)
     shake = 0
@@ -381,7 +399,7 @@ def contador(n, t, t0, lab, X=905, Y=1170):
 # 5 · Diferentes regiões — frente falando, 3 pontos
 @scene(CUTS[4], CUTS[5])
 def s5(t, l):
-    g = K.tia("frente", falar_gesto(t), "falando", K_ab(t))
+    g = K.tia("frente", gesto(t, T["diferentes"] - 0.5, dict(ombro_d=132, cotovelo_d=28)), "falando", K_ab(t))
     world = sombra(540, SOLE) + tia_em_pe(g, t)
     hud = (pill(540, 172, "DIFERENTES REGIÕES", GREEN, t, T["diferentes"], size=44, icon="check", rot=-2) +
            pill(190, 560, "MÁXIMO", RED, t, T["diferentes"] + 0.25, size=34, rot=-6) +
@@ -402,20 +420,14 @@ SCENES.append((CUTS[5], CUTS[6], cartao_num(1, CUTS[5], CUTS[6], (1, 0, 0), "GL�
 # 7 · Maior músculo, volume — de lado, músculo inflando
 @scene(CUTS[6], CUTS[7])
 def s7(t, l):
-    g = K.tia("lado", dict(cotovelo_f=12, cotovelo_t=12), "falando", K_ab(t))
-    pump = sum(max(0, math.sin(math.pi * clamp((t - (T["volume"] + i * 0.28)) / 0.28))) for i in range(3))
+    pump = sum(bump(t, T["volume"] + i * 0.28, T["volume"] + i * 0.28 + 0.34) for i in range(3))
+    a = clamp((t - T["maior"]) * 5)
+    g = K.tia("lado", dict(cotovelo_f=12, cotovelo_t=12), "falando", K_ab(t), over=lambda p: K.gluteo_lado(p, a, 1.05 + 0.15 * pump + 0.12 * spring((t - T["volume"]) / 0.8)))
     s = 1.32
-    gx, gy = 540 + (150 - 200) * s, SOLE + (548 - 860) * s
+    gx, gy = 540 + (162 - 200) * s, SOLE + (514 - 860) * s
     z = 1.0 + 0.5 * ease_io((t - T["maior"]) / 0.5); fx, fy = 600, 1000
     sx, sy = 540 + z * (gx - fx), 960 + z * (gy - fy)
-    mus = ""
-    a = clamp((t - T["maior"]) * 5)
-    if a > 0:
-        r = 1 + 0.12 * pump
-        mus = (f'<g opacity="{a:.2f}" transform="translate({gx:.1f},{gy:.1f}) scale({r:.3f})">'
-               f'<ellipse rx="{50*s:.1f}" ry="{60*s:.1f}" fill="{RED}" stroke="#fff" stroke-width="6" opacity="0.92"/>'
-               f'{estrias(0,0,50*s,60*s,5)}</g>')
-    world = sombra(540, SOLE) + tia_em_pe(g, t, extra=mus)
+    world = sombra(540, SOLE) + tia_em_pe(g, t)
     hud = (pill(250, 330, "MAIOR MÚSCULO", RED, t, T["maior"], size=38, rot=-3) + callout_line(250, 370, sx - 20, sy - 60, t, T["maior"] + 0.1) +
            big_word(850, 640, "VOLUME", t, T["volume"], 99, 96, YEL, 6) + impact_lines(850, 640, t, T["volume"]))
     return world, hud, (z, fx, fy)
@@ -424,19 +436,17 @@ def s7(t, l):
 @scene(CUTS[7], CUTS[8])
 def s8(t, l):
     t_up = T["levante"]
-    if t < t_up: lift = 0.0
-    elif t < T["contraia"] + 0.15: lift = antic((t - t_up) / 0.75, 0.06, 1.25)
-    elif t < T["segundo"] - 0.35: lift = 1.0 + 0.015 * math.sin((t - T["contraia"]) * 22)  # contração (tremidinha)
-    else: lift = 1 - ease_io((t - (T["segundo"] - 0.35)) / 0.4)
-    breath = 0.02 * math.sin(t * 2 * math.pi / 3.0) if lift < 0.05 else 0
-    g = K.ponte(max(-0.05, lift + breath), K_ab(t))
+    down = T["segundo"] - 0.45
+    lift = antic((t - t_up) / 0.9, 0.06) * (1 - ease_io((t - down) / 0.6))
+    breath = 0.012 * math.sin(t * 2 * math.pi / 3.4) * (1 - clamp(lift))
+    sq = bump(t, T["contraia"] - 0.1, down + 0.2) ** 0.5
+    g = K.ponte(lift + breath, K_ab(t), over=lambda p: K.gluteo_lado(p, clamp((t - CUTS[7]) * 3), 1 + 0.18 * sq))
     s = 1.2; floor = 1180
     world = tapete(floor + 4) + f'<g transform="translate({540-165*s:.1f},{floor-860*s-14-22*clamp(lift):.1f}) scale({s})">{g}</g>'
     glx, gly = 540 + (205 - 165) * s, floor - 150 * s - 100 * clamp(lift)
     hud = (titulo("Ponte de glúteos", t, T["faça"], CUTS[8]) + numero_fundo(1, t, CUTS[7]) +
            pill(540, 330, "DEITADA", NAVY, t, T["deitada"], T["levante"], size=40) +
            pill(540, 330, "SOBE O QUADRIL", GREEN, t, T["levante"], CUTS[8], size=44, icon="up", rot=-2) +
-           (glow(glx, gly, t, T["contraia"], T["segundo"] - 0.3)) +
            relogio(860, 520, t, T["contraia"] + 0.3, 2.0) +
            big_word(560, 470, "2 SEG", t, T["dois"], CUTS[8], 110, YEL, -5))
     z = 1.0 + 0.25 * ease_io((t - T["contraia"]) / 0.4) * (t < T["segundo"] - 0.2)
@@ -464,8 +474,7 @@ SCENES.append((CUTS[8], CUTS[9], cartao_num(2, CUTS[8], CUTS[9], (0, 1, 0), "GL�
 # 10 · Médio na lateral + estabilidade (balança e firma)
 @scene(CUTS[9], CUTS[10])
 def s10(t, l):
-    bal = 0.5 + 0.5 * math.sin(t * 2.4)
-    g = K.tia("frente", dict(ombro_e=40 + 8 * bal, cotovelo_e=30, ombro_d=48 - 8 * bal, cotovelo_d=30), "falando", K_ab(t))
+    g = K.tia("frente", gesto(t, T["estabilidade"] - 0.35, dict(ombro_e=62, cotovelo_e=22, ombro_d=62, cotovelo_d=22), 0.9, T["estabilidade"] + 1.9), "falando", K_ab(t))
     s = 1.32
     m = ""
     a = clamp((t - T["lateral"]) * 5)
@@ -488,8 +497,8 @@ def s10(t, l):
 @scene(CUTS[10], CUTS[11])
 def s11(t, l):
     st = T["estendida"] - 0.2
-    k = rep(t - st, 2.0, 0.22) if t > st else 0.0
-    g = K.lateral(k, K_ab(t))
+    k = rep(t - st, 2.0) if t > st else 0.0
+    g = K.lateral(k, K_ab(t), over=lambda p: K.medio_frente(1, 1))
     s = 1.18; floor = 1180
     world = tapete(floor + 4) + f'<g transform="translate({540-180*s:.1f},{floor-860*s:.1f}) scale({s})">{g}</g>'
     hud = (titulo("Elevação lateral", t, CUTS[10] + 0.1, CUTS[11]) + numero_fundo(2, t, CUTS[10]) +
@@ -514,8 +523,8 @@ def s13(t, l):
 @scene(CUTS[13], CUTS[14])
 def s14(t, l):
     st = T["abra"] - 0.15
-    k = rep(t - st, 1.5, 0.2) if t > st else 0.0
-    g = K.quatro(k, K_ab(t))
+    k = rep(t - st, 1.5) if t > st else 0.0
+    g = K.quatro(k, K_ab(t), over=lambda p: K.gluteo_lado(p, 1, 1 + 0.1 * k))
     s = 1.35; floor = 1180
     world = tapete(floor + 4) + f'<g transform="translate({540-250*s:.1f},{floor-860*s:.1f}) scale({s})">{g}</g>'
     hud = (titulo("Hidrante", t, CUTS[13] + 0.1, CUTS[14]) + numero_fundo(3, t, CUTS[13]) +
@@ -529,7 +538,7 @@ def s14(t, l):
 # 15 · 15 reps, 3 rodadas, 3x por semana
 @scene(CUTS[14], CUTS[15])
 def s15(t, l):
-    g = K.tia("frente", falar_gesto(t), "falando", K_ab(t))
+    g = K.tia("frente", gesto(t, T["15"] - 0.55, dict(ombro_d=112, cotovelo_d=12)), "falando", K_ab(t))
     world = sombra(340, SOLE) + tia_em_pe(g, t, cx=340)
     n15 = int(15 * ease_out((t - T["15"]) / 0.9)) if t > T["15"] else 0
     hud = (big_word(790, 430, f"{n15} REPS", t, T["15"], 99, 92, YEL, -5) +
@@ -565,8 +574,8 @@ def s16(t, l):
 # 17 · Controle e desafio gradual — ponte lenta + barras
 @scene(CUTS[16], CUTS[17])
 def s17(t, l):
-    k = rep(t - CUTS[16] + 0.2, 2.6, 0.3)
-    g = K.ponte(k, K_ab(t))
+    k = rep(t - CUTS[16] + 0.2, 2.6)
+    g = K.ponte(k, K_ab(t), over=lambda p: K.gluteo_lado(p, 1, 1 + 0.12 * k))
     s = 1.2; floor = 1180
     world = tapete(floor + 4) + f'<g transform="translate({540-165*s:.1f},{floor-860*s-14-22*k:.1f}) scale({s})">{g}</g>'
     bars = ""
@@ -584,13 +593,11 @@ def s17(t, l):
 @scene(CUTS[17], CUTS[18])
 def s18(t, l):
     tb = T["me"] - 0.1
-    if t < tb:
-        pose = falar_gesto(t)
-    else:
-        k = antic((t - tb) / 0.55, 0.1, 1.5)
-        pose = dict(ombro_e=8 + 82 * k, cotovelo_e=90 * k, ombro_d=8 + 82 * k, cotovelo_d=90 * k, perna_e=3 + 4 * k, perna_d=3 + 4 * k)
-        flex = 0.04 * math.sin((t - tb) * 2 * math.pi / 0.9) * clamp((t - tb - 0.6) * 3)
-        pose["cotovelo_e"] += 12 * flex / 0.04 * 0.5; pose["cotovelo_d"] += 12 * flex / 0.04 * 0.5
+    bic = dict(ombro_e=90, cotovelo_e=92, ombro_d=90, cotovelo_d=92, perna_e=7, perna_d=7)
+    k = antic((t - tb + 0.25) / 1.25, 0.06)
+    pose = blend(P_HIP, bic, k)
+    flex = 7 * math.sin((t - tb - 0.9) * 2 * math.pi / 1.4) * ease_io((t - tb - 0.9) / 0.5)
+    pose["cotovelo_e"] += flex; pose["cotovelo_d"] += flex
     g = K.tia("frente", pose, "falando", K_ab(t))
     world = sombra(540, SOLE) + tia_em_pe(g, t)
     z0 = 2.3 - 1.3 * ease_io((t - CUTS[17]) / 2.2)
@@ -634,16 +641,15 @@ def caption(t):
             f'<text y="23" font-family="Rubik XB" font-size="65.3" fill="{HL if key else "#1F2730"}" text-anchor="middle">{esc(txt)}</text></g>')
 
 # micro-tremidas de câmera nos impactos
-SHAKES = [0.0, T["grande"], T["erro"], T["volume"], T["queimar"] + 0.65, T["siga"]]
+SHAKES = [T["grande"], T["queimar"] + 0.65, T["siga"]]
 def shake(t):
     dx = dy = 0
     for s in SHAKES:
         u = t - s
         if 0 <= u < 0.35:
-            a = 14 * (1 - u / 0.35)
+            a = 8 * (1 - u / 0.35) ** 2
             dx += a * math.sin(u * 90); dy += a * math.cos(u * 77)
     # câmera "na mão": deriva bem leve
-    dx += 2.5 * math.sin(t * 0.7) ; dy += 2.0 * math.sin(t * 0.53 + 1)
     return dx, dy
 
 def frame(n):

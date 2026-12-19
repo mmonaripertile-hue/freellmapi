@@ -18,7 +18,24 @@ tn.cabeca_frente_nova=lambda x,y,e,a=None: f'<g transform="rotate({HEADROT[0]:.1
 _orig_cl=tn.cabeca_lado
 tn.cabeca_lado=lambda x,y,e: f'<g transform="rotate({HEADROT[0]:.1f})">{_orig_cl(x,y,e)}</g>'
 
-def tia(vista="lado",pose=None,expr="feliz",ab=None,headrot=0.0):
+def gluteo_lado(p, k=1.0, cresce=1.0, cor="#E8263A"):
+    """músculo do glúteo (vermelho estriado, contorno branco) preso ao quadril na vista de lado; gira com tronco e coxa"""
+    if k <= 0: return ""
+    tr = p.get("tronco", 0); ct = p.get("coxa_t", 0)
+    rx, ry = 40 * cresce, 47 * cresce
+    est = "".join(f'<path d="M{-rx*0.62:.1f},{-ry*0.5+i*ry*0.33:.1f} Q0,{-ry*0.5+i*ry*0.33+ry*0.16:.1f} {rx*0.62:.1f},{-ry*0.5+i*ry*0.33:.1f}" stroke="#fff" stroke-width="2.6" fill="none" opacity="0.6"/>' for i in range(4))
+    return (f'<g transform="rotate({tr:.2f} 200 505)"><g transform="rotate({-0.25*ct:.2f} 202 508)">'
+            f'<g transform="translate({162-6*(cresce-1)*10:.1f},{514:.1f})" opacity="{k:.2f}">'
+            f'<ellipse rx="{rx:.1f}" ry="{ry:.1f}" fill="{cor}" stroke="#fff" stroke-width="4.5" opacity="0.93"/>{est}</g></g></g>')
+
+def medio_frente(k=1.0, lado=1, cor="#E8263A"):
+    if k <= 0: return ""
+    cx = 200 + lado * 108; cy = 470; sg = lado
+    d = f"M{cx-sg*20},{cy+40} Q{cx-sg*26},{cy-30} {cx+sg*6},{cy-36} Q{cx+sg*34},{cy-16} {cx+sg*30},{cy+26} Q{cx},{cy+50} {cx-sg*20},{cy+40} Z"
+    est = "".join(f'<path d="M{cx-14},{cy-14+i*16} Q{cx},{cy-8+i*16} {cx+14},{cy-14+i*16}" stroke="#fff" stroke-width="2.4" fill="none" opacity="0.6"/>' for i in range(3))
+    return f'<g opacity="{k:.2f}"><path d="{d}" fill="{cor}" stroke="#fff" stroke-width="4"/>{est}</g>'
+
+def tia(vista="lado",pose=None,expr="feliz",ab=None,headrot=0.0,over=None):
     """grupo SVG da Tia (coords da skill: viewBox -100..500 x 0..900, sola em CHAO=860)"""
     TALK[0]=ab; HEADROT[0]=headrot
     base=tn.POSE_LADO if vista=="lado" else tn.POSE_FRENTE
@@ -27,6 +44,7 @@ def tia(vista="lado",pose=None,expr="feliz",ab=None,headrot=0.0):
     elif vista=="frente": c=tn._frente_nova(p,expr,ab)
     else: c=tn._frente_costas(p,expr,True)
     TALK[0]=None; HEADROT[0]=0
+    if over: c = c[:-4] + (over(p) if callable(over) else over) + "</g>"
     return f'<g stroke-linecap="round">{c}</g>'
 
 def ang(vx,vy): return math.degrees(math.atan2(vx,vy))
@@ -41,7 +59,7 @@ def ik(hx,hy,fx,fy,L1=165,L2=160,up=True):
     return (kx,ky)
 
 
-def ponte(lift,ab=None,expr="feliz"):
+def ponte(lift,ab=None,expr="feliz",over=None):
     """deitada de barriga para cima, cabeça à esquerda, joelhos dobrados; lift 0..1 sobe o quadril. Coords de mundo da skill (chão=860)."""
     S=(190,240); phi=-90-24*lift
     FLOOR=860; Sw=(-25,FLOOR-60)
@@ -58,17 +76,17 @@ def ponte(lift,ab=None,expr="feliz"):
             cx=ang(*tv); ca=ang(*sv)
         p["coxa_"+k]=cx; p["joelho_"+k]=min(0,ca-cx); p["pe_"+k]=phi+90
     p.update(ombro_f=-12-24*lift, cotovelo_f=0, ombro_t=-18-24*lift, cotovelo_t=0, tronco=0, chao=False)
-    g=tia("lado",p,expr,ab,headrot=20*lift)
+    g=tia("lado",p,expr,ab,headrot=20*lift,over=over)
     return f'<g transform="translate({Sw[0]-S[0]},{Sw[1]-S[1]}) rotate({phi:.2f} {S[0]} {S[1]})">{g}</g>'
 
-def quatro(k=0.0,ab=None,expr="feliz"):
+def quatro(k=0.0,ab=None,expr="feliz",over=None):
     """quatro apoios de lado (virada p/ direita). k 0..1 = abre o joelho (hidrante)."""
     cf=-2-48*k
     p=dict(tronco=72,coxa_f=cf,joelho_f=-90-cf,coxa_t=2,joelho_t=-92,pe_f=0,pe_t=0,
            ombro_f=4,cotovelo_f=0,ombro_t=-4,cotovelo_t=0,chao=False)
-    return f'<g transform="translate(0,150)">{tia("lado",p,expr,ab)}</g>'
+    return f'<g transform="translate(0,150)">{tia("lado",p,expr,ab,over=over)}</g>'
 
-def lateral(k=0.0,ab=None,expr="feliz"):
+def lateral(k=0.0,ab=None,expr="feliz",over=None):
     """deitada de lado (de frente p/ câmera), apoiada no cotovelo; k 0..1 sobe a perna de cima."""
     p=dict(ombro_e=168,cotovelo_e=62,ombro_d=18,cotovelo_d=-72,perna_e=0,perna_d=-46*k)
-    return f'<g transform="translate(60,250) rotate(-82 200 505)">{tia("frente",p,expr,ab,headrot=66)}</g>'
+    return f'<g transform="translate(60,250) rotate(-82 200 505)">{tia("frente",p,expr,ab,headrot=66,over=over)}</g>'
