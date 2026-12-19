@@ -147,9 +147,22 @@ def tw(txt, size):
         _fonts[size] = f
     return _fonts[size].getlength(txt)
 def esc(s): return s.replace("&", "&amp;").replace("<", "&lt;")
+def _fnt(size):
+    k = int(round(size))
+    if k not in _fonts:
+        f = ImageFont.truetype(FONT, k)
+        try: f.set_variation_by_axes([800])
+        except Exception: pass
+        _fonts[k] = f
+    return _fonts[k]
 def texto(x, y, s, size, fill, w=800, anchor="middle", extra=""):
-    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="Rubik" font-weight="{w}" font-size="{size}" fill="{fill}" '
-            f'text-anchor="{anchor}" dominant-baseline="central" {extra}>{esc(s)}</text>')
+    """texto centrado de verdade no ponto (x,y): vertical pela altura das maiúsculas, horizontal pela tinta"""
+    f = _fnt(size); k = size / round(size)
+    cap = -f.getbbox("H", anchor="ls")[1] * k
+    x0, _, x1, _ = f.getbbox(s, anchor="ls")
+    xs = x - (x0 + x1) / 2 * k if anchor == "middle" else x
+    return (f'<text x="{xs:.1f}" y="{y + cap / 2:.1f}" font-family="Rubik" font-weight="{w}" font-size="{size}" fill="{fill}" '
+            f'{extra}>{esc(s)}</text>')
 
 # ------------------------------------------------------------------ camera (Tia-unidades -> tela)
 class Cam:
@@ -180,13 +193,13 @@ def pilula(x, y, txt, cor, t, t0, t1=None, size=34, borda="#FFFFFF", cortxt="#FF
     return (lin + f'<g opacity="{a:.2f}" transform="translate({x:.1f},{y:.1f}) scale({s:.3f})">'
             f'<rect x="{-wdt/2-3:.1f}" y="{-h/2+5}" width="{wdt+6:.1f}" height="{h}" rx="{h/2}" fill="#0A1C54" opacity="0.25"/>'
             f'<rect x="{-wdt/2:.1f}" y="{-h/2}" width="{wdt:.1f}" height="{h}" rx="{h/2}" fill="{cor}" stroke="{borda}" stroke-width="5"/>'
-            + texto(0, 2, txt, size, cortxt) + "</g>")
+            + texto(0, 0, txt, size, cortxt) + "</g>")
 
 def titulo(t, txt, t0=-1):
     wdt = tw(txt, 40) * 0.92 + 56
     s = pop(t, t0) if t0 >= 0 else 1
     return (f'<g transform="translate(540,172) scale({s:.3f})"><rect x="{-wdt/2:.1f}" y="-34" width="{wdt:.1f}" height="68" rx="34" fill="#fff" stroke="#111" stroke-width="3"/>'
-            + texto(0, 2, txt, 40, "#111", 700) + "</g>")
+            + texto(0, 0, txt, 40, "#111", 700) + "</g>")
 
 def semana(t, n, t0):
     return pilula(180, 330, f"SEMANA {n}", "#F07918", t, t0, size=36, h=64)
@@ -287,7 +300,7 @@ def pare(x, y, t, t0):
     pts = " ".join(f"{70*math.cos(math.radians(22.5+45*i)):.1f},{70*math.sin(math.radians(22.5+45*i)):.1f}" for i in range(8))
     wob = 4 * math.sin((t - t0) * 18) * math.exp(-(t - t0) * 4)
     return (f'<g transform="translate({x},{y}) rotate({wob:.1f}) scale({s:.3f})"><polygon points="{pts}" fill="#E8263A" stroke="#fff" stroke-width="8"/>'
-            + texto(0, 2, "PARE", 38, "#fff") + "</g>")
+            + texto(0, 0, "PARE", 38, "#fff") + "</g>")
 
 def interrog(x, y, t, t0):
     if t < t0: return ""
@@ -297,7 +310,7 @@ def interrog(x, y, t, t0):
 
 # ------------------------------------------------------------------ cadeiras (azul, família do fundo)
 AZ, AZE, AZC, NAV = "#5B8DEF", "#3A68C9", "#9CC0FF", "#0A1C54"
-XC, YS = 125, 620  # borda da frente do assento (vista de lado) e altura do assento
+XC, YS = 190, 660  # borda da frente do assento (vista de lado) e altura do assento
 
 def cadeira_lado():
     x0, x1 = XC - 175, XC
@@ -340,34 +353,41 @@ DEFS = ('<defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset
         '<radialGradient id="vinh" cx="0.5" cy="0.45" r="0.75"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs>')
 
 # ------------------------------------------------------------------ mergulho de lado (IK: mãos presas na borda, pés presos no chão)
-PE_DOBRADO = (430, 836, 0.0)
-PE_ESTICADO = (471, 824, 28.0)
+PE_DOBRADO = (425, 836, 0.0)
+PE_ESTICADO = (470, 824, 28.0)
+QUADRIL_CIMA = (212, 618)
+PE_SENTADA = (330, 836, 0.0)
 
-def pose_mergulho(u, esticar=0.0, levantar=0.0, t=0.0):
-    """u = profundidade (0 em cima, 1 embaixo; aceita overshoot); esticar 0..1 = joelhos dobrados -> pernas esticadas;
-    levantar 0..1 = perna da frente no ar."""
-    hipx = 213 - lerp(4, 20, esticar) * u
-    hipy = 610 + 68 * u + 1.2 * math.sin(t * 2 * math.pi / 3.4)  # respiração
-    tr = 3 + 6 * u
+def _pose_ik(hip, tr, af, at, pe_f, pe_t, levantar=0.0, mao_dx=0.0, mao_dy=0.0):
+    hipx, hipy = hip
     bx, by = hipx - 200, hipy - 505
     sx, sy = pt(200, 505, 180 - tr, 200)
     Sf, St = (sx + 4, sy + 8), (sx - 6, sy + 4)
-    Pf, Pt = (XC - 2 - bx, YS - 15 - by), (XC - 10 - bx, YS - 15 - by)
-    of, ff, Ef = ik(Sf, Pf, 118, 108, -1)
+    Pf = (XC - 4 + mao_dx - bx, YS - 15 + mao_dy - by)
+    Pt = (XC - 12 + mao_dx - bx, YS - 15 + mao_dy - by)
+    of, ff, _ = ik(Sf, Pf, 118, 108, -1)
     ot, ft, _ = ik(St, Pt, 118, 108, -1)
-    ax, ay, pe = (lerp(a, b, esticar) for a, b in zip(PE_DOBRADO, PE_ESTICADO))
-    cf, sf, _ = ik((208, 511), (ax - bx, ay - by), 165, 160, 1)
-    ct, st, _ = ik((202, 511), (ax - 10 - bx, ay - by), 165, 160, 1)
+    cf, sf, _ = ik((208, 511), (af[0] - bx, af[1] - by), 165, 160, 1)
+    ct, st, _ = ik((202, 511), (at[0] - bx, at[1] - by), 165, 160, 1)
     jf, jt = min(0, sf - cf), min(0, st - ct)
-    pf = pe
+    pf = pe_f
     if levantar > 0:
-        cf, jf, pf = lerp(cf, 78, levantar), lerp(jf, -4, levantar), lerp(pe, 12, levantar)
-    pose = dict(tronco=tr, coxa_f=min(cf, 90), joelho_f=jf, coxa_t=min(ct, 90), joelho_t=jt, pe_f=pf, pe_t=pe,
+        cf, jf, pf = lerp(cf, 80, levantar), lerp(jf, -4, levantar), lerp(pe_f, 12, levantar)
+    pose = dict(tronco=tr, coxa_f=min(cf, 94), joelho_f=jf, coxa_t=min(ct, 94), joelho_t=jt, pe_f=pf, pe_t=pe_t,
                 ombro_f=of, cotovelo_f=max(0, ff - of), ombro_t=ot, cotovelo_t=max(0, ft - ot), chao=False)
-    info = dict(bx=bx, by=by, ombro=(Sf[0] + bx, Sf[1] + by), a_braco=of, cotov=(Ef[0] + bx, Ef[1] + by),
-                mao=(XC - 2, YS - 5), cabeca=pt(hipx, hipy, 180 - tr, 318),
-                joelho=pt(208 + bx, 511 + by, cf, 165), calcanhar=(ax - 22, tn.CHAO - 4), pe=(ax + 30, ay))
+    info = dict(bx=bx, by=by, ombro=(Sf[0] + bx, Sf[1] + by), a_braco=of, mao=(XC - 4, YS - 5),
+                cabeca=pt(hipx, hipy, 180 - tr, 318), joelho=pt(208 + bx, 511 + by, cf, 165),
+                calcanhar=(af[0] - 22, tn.CHAO - 4), pe=(af[0] + 30, af[1]))
     return pose, info
+
+def _resp(t): return 1.2 * math.sin(t * 2 * math.pi / 3.4)
+
+def pose_mergulho(u, esticar=0.0, levantar=0.0, t=0.0):
+    """u = profundidade (0 em cima, 1 embaixo, com overshoot); esticar 0..1 = joelhos dobrados -> pernas esticadas;
+    levantar 0..1 = perna da frente no ar. Mãos presas na borda, pés presos no chão, tronco quase reto (como na referência)."""
+    hip = (QUADRIL_CIMA[0] - lerp(4, 15, esticar) * u, QUADRIL_CIMA[1] + 62 * u + _resp(t))
+    ax, ay, pe = (lerp(a, b, esticar) for a, b in zip(PE_DOBRADO, PE_ESTICADO))
+    return _pose_ik(hip, 2 + 6 * u, (ax, ay), (ax - 10, ay), pe, pe, levantar)
 
 def ciclo(fase):
     """uma repetição: antecipação, descida lenta, pausa embaixo, subida com overshoot, assentamento"""
@@ -408,15 +428,36 @@ REPS10 = reps_tempos(*R10a, 43.2) + reps_tempos(*R10b, 48.95)
 REPS11 = reps_tempos(*R11a, 51.3) + reps_tempos(*R11b, 56.35)
 REPS6 = [29.0 + 0.9]
 
+T_DESLIZA = (22.25, 23.35)
+
 def u_cena6(t):
-    if t < 24.64: return -0.04 * math.sin((t - 20.35) * 2.2) ** 2  # pequenos ajustes em cima (nada congelado)
+    if t < 24.64: return -0.04 * math.sin((t - T_DESLIZA[1]) * 2.2) ** 2  # pequenos ajustes em cima (nada congelado)
     if t < 27.2: return eio((t - 24.64) / 2.56)
     if t < 29.0: return 1.0 + 0.015 * math.sin((t - 27.2) * 9)  # tremidinha segurando embaixo
     if t < 29.9: return lerp(1.0, -0.07, eout((t - 29.0) / 0.9))
     return lerp(-0.07, 0, eio((t - 29.9) / 0.4))
 
-def cena_mergulho(t, u, esticar=0.0, levantar=0.0, ab=None, cam=None, glow_tri=0.0, tremor=0.0, suor=None):
-    pose, inf = pose_mergulho(u, esticar, levantar, t)
+def pose_cena6(t):
+    """como na referência: sentada na cadeira -> apoia as mãos na borda -> desliza para a frente -> desce e sobe"""
+    t0, t1 = T_DESLIZA
+    if t >= t1:
+        return pose_mergulho(u_cena6(t), 0, 0, t)
+    ta = wt("apoie")
+    km = eio((t - ta) / 0.45)  # mãos sobem um pouco e pousam na borda
+    mdx, mdy = 30 * (1 - km), -40 * (1 - km) + 10 * math.sin(math.pi * km)
+    if t < t0:
+        return _pose_ik((145, 606 + _resp(t)), 8, PE_SENTADA[:2], (PE_SENTADA[0] - 10, 836), 0, 0, 0, mdx, mdy)
+    k = (t - t0) / (t1 - t0)
+    e = eio(k)
+    hip = (lerp(145, QUADRIL_CIMA[0], e), lerp(606, QUADRIL_CIMA[1], e) - 16 * math.sin(math.pi * k) + _resp(t))
+    tr = lerp(8, 2, e) + 4 * math.sin(math.pi * cl(k * 1.4))  # antecipação: inclina antes de deslizar
+    def passo(kk):
+        kk = eio(kk); return lerp(PE_SENTADA[0], PE_DOBRADO[0], kk), 836 - 30 * math.sin(math.pi * kk)
+    at = passo(cl(k / 0.55)); af = passo(cl((k - 0.35) / 0.65))
+    return _pose_ik(hip, tr, af, (at[0] - 10, at[1]), 0, 0)
+
+def cena_mergulho(t, u, esticar=0.0, levantar=0.0, ab=None, cam=None, glow_tri=0.0, tremor=0.0, suor=None, pi=None):
+    pose, inf = pi if pi else pose_mergulho(u, esticar, levantar, t)
     if tremor:
         pose["tronco"] += tremor * math.sin(t * 38)
     st = cadeira_lado()
@@ -526,15 +567,11 @@ def frame(n):
         elif c == 5:
             u = u_cena6(t); esticar = levantar = 0; sem, dia = 1, 1
             z, fx, fy = 1.1, 610, 950
-            tm, tj, tco = wt("mãos"), wt("mantenha"), wt("flexione")
-            if tm - 0.4 <= t < tj:
-                z, fx, fy = 1.0 + 0.85 * eio((t - tm + 0.4) / 0.4), *foco(XC + 20, YS - 60)
-            elif tj <= t < tco:
-                k = eio((t - tj) / 0.45)
-                z, fx, fy = 1.85 - 0.25 * k, lerp(foco(XC + 20, 0)[0], foco(330, 0)[0], k), lerp(foco(0, YS - 60)[1], foco(0, 650)[1], k)
-            elif t >= tco:
-                k = eio((t - tco) / 0.5)
-                z, fx, fy = lerp(1.6, 1.1, k), lerp(foco(330, 0)[0], 610, k), lerp(foco(0, 650)[1], 950, k)
+            hx_, hy_ = foco(XC + 20, YS - 150); kx_, ky_ = foco(320, 590)
+            K = [(20.35, (1.1, 610, 950), "lin"), (20.95, (1.1, 610, 950), "lin"), (21.4, (1.35, hx_, hy_), "back"),
+                 (22.05, (1.35, hx_, hy_), "lin"), (22.45, (1.1, 610, 950), "io"), (23.3, (1.1, 610, 950), "lin"),
+                 (23.7, (1.3, kx_, ky_), "back"), (24.6, (1.3, kx_, ky_), "lin"), (25.05, (1.1, 610, 950), "io")]
+            z, fx, fy = (keys(t, [(a, v[i_], e) for a, v, e in K]) for i_ in range(3))
         elif c == 6:
             u = reps_u(t, *R8); esticar = levantar = 0; sem, dia = 2, 8
             z, fx, fy = 1.1, 610, 950
@@ -558,7 +595,7 @@ def frame(n):
         glow = 0.0
         if c == 5 and t >= wt("cotovelos"): glow = 0.5 + 0.2 * math.sin(t * 6)
         s, inf = cena_mergulho(t, u, esticar, max(0, levantar), ab, cam, glow,
-                               tremor=0.35 if (c == 9 and t > wt("levantar") + 0.6) else 0,
+                               pi=(pose_cena6(t) if c == 5 else None), tremor=0.35 if (c == 9 and t > wt("levantar") + 0.6) else 0,
                                suor=(33.0 if c == 6 else 47.3 if (c == 8 and t > 47.3) else 52.5 if (c == 9 and t > 52.5) else None))
         st += s
         ov += titulo(t, TIT)
@@ -747,13 +784,13 @@ def frame(n):
             st += f'<path transform="translate({cx+20},{yy:.1f}) rotate(-15)" d="M-14,-30 L8,-30 L8,6 L30,10 Q38,22 26,26 L-6,22 Q-16,20 -14,8 Z" fill="#fff" stroke="{NAV}" stroke-width="4"/>'
         st += tia_frente(p, 60, 1.4 * math.sin(t * 1.9), ab)
         ov += (f'<g transform="translate(540,196) scale({pop(t, 65.9):.3f})"><rect x="-430" y="-52" width="860" height="104" rx="22" fill="#FFC83B" stroke="#fff" stroke-width="6"/>'
-               + texto(0, 3, "SIGA A TIA NASTÁCIA", 58, "#1F2730") + "</g>")
+               + texto(0, 0, "SIGA A TIA NASTÁCIA", 58, "#1F2730") + "</g>")
         ov += pilula(300, 1150, "CADEIRA OU CABIDE?", "#FF4F9A", t, 68.75, ts + 1.3, size=34)
         if t >= ts + 0.3:
             ov += confete(t, ts + 0.3, 90, 7, 540, 620)
             x, y = cam.p(260 + 140, 300)
             ov += (f'<g transform="translate({x+40:.0f},{y:.0f}) scale({pop(t, ts + 0.45):.2f})">'
-                   f'<circle r="44" fill="#FFC83B" stroke="#fff" stroke-width="6"/>' + texto(0, 2, "+1", 40, "#1F2730") + "</g>")
+                   f'<circle r="44" fill="#FFC83B" stroke="#fff" stroke-width="6"/>' + texto(0, 0, "+1", 40, "#1F2730") + "</g>")
 
     # ------------------------------------------------------------------ legenda palavra a palavra
     leg = ""
@@ -768,7 +805,7 @@ def frame(n):
         s = 0.9 + 0.1 * eout((t - a) / 0.1)
         wd = tw(txt, 65) + 48
         leg = (f'<g transform="translate(540,1398) scale({s:.3f})"><rect x="{-wd/2:.1f}" y="-38" width="{wd:.1f}" height="76" rx="14" fill="#FFFFFF"/>'
-               + texto(0, 3, txt, 65.3, "#E4830E" if laranja else "#1F2730") + "</g>")
+               + texto(0, 0, txt, 65.3, "#E4830E" if laranja else "#1F2730") + "</g>")
 
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{DEFS}'
             f'<rect width="{W}" height="{H}" fill="url(#ceu)"/>'
