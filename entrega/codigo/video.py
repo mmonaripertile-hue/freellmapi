@@ -315,7 +315,7 @@ def legenda(t):
 
 # ---------------------------------------------------------------- gestos de frente (antecipação + overshoot)
 def gesto(t, keys):
-    """keys: [(t, dict)]; cada transição dura 0.4 s com antecipação/overshoot; micro-movimento pela fala"""
+    """keys: [(t, dict)]; transição de 0.42 s com antecipação e overshoot. Fora das transições os braços ficam PARADOS."""
     p = dict(keys[0][1])
     for i in range(1, len(keys)):
         t0, alvo = keys[i]
@@ -323,19 +323,13 @@ def gesto(t, keys):
         x = antic((t - t0) / 0.42, 0.1, 1.4)
         ant = keys[i - 1][1]
         p = {k: lerp(ant.get(k, 0), alvo.get(k, 0), x) for k in set(ant) | set(alvo)}
-    a = fala_amp(t)
-    for k, f in (("ombro_e", 1.0), ("ombro_d", 1.3)):
-        if k in p: p[k] += 3.0 * math.sin(t * 2.1 * f) + 5 * a * math.sin(t * 7.3 * f)
-    for k in ("cotovelo_e", "cotovelo_d"):
-        if k in p: p[k] += 4 * a * math.sin(t * 6.1 + len(k))
     return p
 
-# ---------------------------------------------------------------- cenas
+# ---------------------------------------------------------------- cenas (decupagem do vídeo original, na mesma ordem)
 T = dict(
-    A=0.0, B=ws("Porque"), D1=ws("Quem"), D2=ws("Cada"), E=ws("Dentro"), F1=ws("Mas"), F2=ws("parado"),
-    F3=ws("essa", 30), G1=ws("A", 32.8), G2=ws("algumas"), H1=ws("Quando", 40), H2=ws("fazendo"), I=ws("Aos"),
-    J=ws("A", 51.5), K1=ws("É", 56.5), K2=ws("onde"), L=ws("Manda"), M=ws("Você", 72), FIM=DUR)
-ORD = ["A", "B", "D1", "D2", "E", "F1", "F2", "F3", "G1", "G2", "H1", "H2", "I", "J", "K1", "K2", "L", "M", "FIM"]
+    A=0.0, B=ws("Porque"), C=ws("Quem"), E=ws("Dentro"), F=ws("Mas"), G1=ws("A", 32.8), G1b=ws("e", 35.0), G2=ws("algumas"),
+    H1=ws("Quando", 40), H2=ws("fazendo"), I=ws("visíveis"), J=ws("A", 51.5), K1=ws("É", 56.5), K2=ws("pernas", 60),
+    L=ws("Manda"), M=ws("Você", 72), FIM=DUR)
 
 def cam(cx, cy, z, shake=0.0, t=0.0):
     z = max(z, 1.0)
@@ -350,384 +344,335 @@ def shake_em(t, eventos, d=0.3):
         if e <= t < e + d: s = max(s, 1 - (t - e) / d)
     return s
 
-def peso(t, freq=0.21):  # troca de peso sutil de pé
-    return math.sin(2 * math.pi * freq * t)
+PARADA = dict(ombro_e=8, ombro_d=8, cotovelo_e=0, cotovelo_d=0, perna_e=3, perna_d=3)   # braços quietos
 
-POSE_COSTAS = lambda t: dict(ombro_e=8 + 2 * math.sin(t * 1.3), ombro_d=8 + 2 * math.sin(t * 1.1 + 1), perna_e=3 + 1.5 * peso(t), perna_d=3 - 1.5 * peso(t), cotovelo_e=0, cotovelo_d=0)
+# varize de frente: veia roxa tortuosa do joelho ao tornozelo na perna da esquerda da tela (como no original)
+VAR_FRENTE = [(152, 655, 782, 7, 0.4)]
 
-def cena(t):
-    """retorna lista de camadas: ('svg'|'xray', conteúdo, usa_camera(bool), transform_camera)"""
-    L = []
-    t_A, t_B = T["A"], T["B"]
-    # ---------- A: gancho, pernas com varizes (Tia de costas)
-    if t < T["B"]:
-        s = shake_em(t, [0.0, ws("E", 1.9)])
-        z = kf(t, [(0, 3.1), (1.6, 2.8), (ws("E", 1.9), 2.8), (ws("E", 1.9) + 0.7, 1.0), (T["B"], 0.96)], back_out)
-        cy = kf(t, [(0, 1620), (1.6, 1600), (ws("E", 1.9), 1600), (ws("E", 1.9) + 0.7, 1080), (T["B"], 1080)], ease_out)
-        cresce = clamp(0.55 + 0.45 * ease_out(t / 1.3))
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "costas", POSE_COSTAS(t), extra=varizes(t, cresce, VAR_PTS))
-        # pulsação da varize
-        hud = titulo("Varizes", t, ws("varizes")) + callout(t, ws("varizes"), T["B"], 820, 1180, 660, 1540, "VARIZES", VERM)
-        for k, (x, y, cor, rr) in enumerate([(230, 760, VERM, -12), (850, 640, LARANJA, 14), (300, 1060, "#7B4FD6", 8)]):
-            hud += interrog(x, y, pop(t, ws("pernas") - 0.25 + 0.12 * k) * (1 + 0.05 * math.sin(t * 8 + k)), cor, rr + 6 * math.sin(t * 3 + k))
-        hud += flash(t, 0.0, 0.3, VERM, 0.35)
-        L.append(("svg", world, cam(540, cy, z, s, t), hud))
-        return L
-    # ---------- B: sangue precisa subir até o coração (raio-x)
-    if t < T["D1"]:
-        tb = t - t_B
-        z = kf(t, [(t_B, 1.25), (t_B + 0.6, 1.0), (ws("E", 9.8), 1.0), (ws("bomba"), 1.12), (T["D1"], 1.12)], back_out)
-        cyc = kf(t, [(t_B, 1150), (t_B + 0.6, 1060), (ws("bomba"), 1000)], ease_out)
-        pose = gesto(t, [(t_B, dict(ombro_e=8, ombro_d=8, cotovelo_e=0, cotovelo_d=0)),
-                         (ws("bomba") - 0.3, dict(ombro_e=38, ombro_d=38, cotovelo_e=55, cotovelo_d=55)),  # "dar de ombros"
-                         (ws("própria") + 0.5, dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0))])
-        maca_t = ws("gravidade")
-        dy_bonk = 0
-        if maca_t + 0.32 <= t < maca_t + 0.8: dy_bonk = 18 * math.sin((t - maca_t - 0.32) / 0.48 * math.pi) * math.exp(-(t - maca_t - 0.32) * 4)
-        base = f'<rect x="-60" y="-60" width="1200" height="2040" fill="#0b1f4d"/><rect x="-60" y="-60" width="1200" height="2040" fill="url(#bg)" opacity="0.35"/>' + \
-               "".join(f'<path d="M{x},0 Q{x+60},{960} {x-30},1920" stroke="#3d6bd8" stroke-width="2" fill="none" opacity="0.25"/>' for x in range(-100, 1200, 140))
-        corpo = tia(t, 540, 1780 + dy_bonk, 1.55, "frente", pose)
-        # trajeto do sangue: pés -> coração
-        xs, y_pe, y_cor = 540 - 55 * 1.55 * 0 - 44, 1745, 1105
-        sobe = ease_io(clamp((t - ws("subir")) / (ws("coração") - ws("subir") + 0.3)))
-        if t > maca_t + 0.3: sobe = max(0.62, 1 - 0.38 * ease_out((t - maca_t - 0.3) / 0.4)) if t < ws("E", 9.8) + 0.4 else lerp(0.62, 1.0, ease_io((t - ws("E", 9.8) - 0.4) / 1.6))
+def fundo_xray():
+    return (f'<rect x="-60" y="-60" width="1200" height="2040" fill="#071634"/>'
+            + "".join(f'<path d="M{x},-60 Q{x+90},{700} {x-40},1100 T{x+20},1990" stroke="#2f5fc8" stroke-width="3" fill="none" opacity="0.22"/>' for x in range(-100, 1200, 150))
+            + f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>')
+
+def fundo_roxo():
+    return (f'<rect x="-60" y="-60" width="1200" height="2040" fill="#2a1446"/>'
+            f'<circle cx="540" cy="900" r="900" fill="#5a2f8a" opacity="0.45"/><rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>')
+
+def trajeto_sangue(t, sobe, xs=496, y_pe=1745, y_cor=1105, hb=0.0, big=0.0):
+    ov = (f'<path d="M{xs},{y_pe} L{xs},{y_cor+30} Q{xs},{y_cor} 540,{y_cor} M{1080-xs},{y_pe} L{1080-xs},{y_cor+30} Q{1080-xs},{y_cor} 540,{y_cor}" '
+          f'stroke="#ff3a4a" stroke-width="10" stroke-dasharray="18 12" fill="none" opacity="0.85"/>'
+          + coracao(560, 1010, 1.25 + 0.18 * hb + 0.6 * big, 0.4 * hb + big))
+    if sobe is not None:
         yb = lerp(y_pe, y_cor, sobe)
-        ov = (f'<path d="M{xs},{y_pe} L{xs},{y_cor+30} M{1080-xs},{y_pe} L{1080-xs},{y_cor+30}" stroke="#ff3a4a" stroke-width="10" stroke-dasharray="18 12" opacity="0.85"/>'
-              f'<path d="M{xs},{y_cor+30} Q{xs},{y_cor} 540,{y_cor} M{1080-xs},{y_cor+30} Q{1080-xs},{y_cor} 540,{y_cor}" stroke="#ff3a4a" stroke-width="10" stroke-dasharray="18 12" fill="none" opacity="0.85"/>')
-        hb = batida(t)
-        ov += coracao(560, 1010, 1.25 + 0.18 * hb, 0.4 * hb)
         for xx in (xs, 1080 - xs):
             ov += f'<circle cx="{xx}" cy="{yb:.0f}" r="40" fill="url(#glow)"/><circle cx="{xx}" cy="{yb:.0f}" r="11" fill="#fff"/>'
-            ov += f'<circle cx="{xx}" cy="{y_pe}" r="{50+12*math.sin(t*6):.0f}" fill="url(#glow)" opacity="0.6"/>'
-        # seta da gravidade + maçã de Newton
-        hud = titulo("Retorno do sangue", t, t_B)
-        sg = pop(t, ws("enfrentando"))
+    return ov
+
+def brilho_pes(t, op=1.0, xs=496, y=1745):
+    return "".join(f'<circle cx="{x}" cy="{y}" r="{56+14*math.sin(t*6):.0f}" fill="url(#glow)" opacity="{0.75*op:.2f}"/>' for x in (xs, 1080 - xs))
+
+def camadas_xray(t, corpo, ov, hud, camtr, base=None):
+    return [("svg", base or fundo_xray(), camtr, ""), ("xray", corpo, camtr, ""), ("svg", ov, camtr, hud)]
+
+def medalhao(t, s, inner, x=870, y=470, dy=0):
+    if s <= 0: return ""
+    return (f'<g transform="translate({x},{y}) scale({s:.3f})"><circle r="170" fill="{AZ1}" stroke="#fff" stroke-width="10"/>'
+            f'<clipPath id="cl"><circle r="165"/></clipPath><g clip-path="url(#cl)"><rect x="-170" y="60" width="340" height="120" fill="#163f99"/>'
+            f'<g transform="translate(0,{140 + dy:.1f}) scale(0.4) translate(-200,-{tn.CHAO})">{inner}</g></g></g>')
+
+def tia_lado_inner(t, pose, ab=None):
+    tn.ABERTURA_LADO = ab
+    s = tf.tia_svg("lado", pose, "feliz"); tn.ABERTURA_LADO = None
+    return s[s.index(">") + 1: s.rindex("</svg>")]
+
+def diagrama_musculo(t, aperto, desl, escuro=0.0, ab_valv=None, n_glob=26, seed=3):
+    world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#bgv)"/>'
+    world += musculo(540, 960, aperto, -1) + musculo(540, 960, aperto, 1)
+    world += veia(540, 95 - 14 * aperto, -40, 1960)
+    rng = np.random.RandomState(seed)
+    for k in range(n_glob):
+        y = (rng.rand() * 2200 - desl * 300) % 2200 - 140
+        x = 540 + (rng.rand() - 0.5) * 120 * (1 - 0.3 * aperto)
+        world += globulo(x, y, 24, rng.rand() * 360 + t * 40)
+    for vy in (330, 960, 1590):
+        world += valvula(540, vy, 88 - 12 * aperto, clamp(aperto * 1.6) if ab_valv is None else ab_valv)
+    world += f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>'
+    if escuro: world += f'<rect x="-60" y="-60" width="1200" height="2040" fill="#000" opacity="{escuro:.2f}"/>'
+    return world
+
+def fibras_laterais():
+    """músculo dos dois lados da veia no close (como no original)"""
+    out = [f'<rect x="-60" y="-60" width="1200" height="2040" fill="#b8323a"/>']
+    for x in list(range(-40, 330, 26)) + list(range(760, 1140, 26)):
+        out.append(f'<path d="M{x},-60 Q{x+12},960 {x},1980" stroke="#7d1520" stroke-width="3" fill="none" opacity="0.55"/>'
+                   f'<path d="M{x+9},-60 Q{x+20},960 {x+9},1980" stroke="#e86a72" stroke-width="2" fill="none" opacity="0.35"/>')
+    return "".join(out)
+
+def mangueira(t, inch, torce, wob):
+    pts_l, pts_r = [], []
+    for k in range(41):
+        f = k / 40; y = 560 + 900 * f
+        d = 70 + (34 * inch + 8 * wob) * (1 + math.sin(f * math.pi * 5)) * math.sin(f * math.pi)
+        xo = torce * 70 * math.sin(f * math.pi * 3) * math.sin(f * math.pi)
+        pts_l.append((540 + xo - d, y)); pts_r.append((540 + xo + d, y))
+    path = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts_l) + " L" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts_r[::-1]) + " Z"
+    luz = "M" + " L".join(f"{x+28:.1f},{y:.1f}" for x, y in pts_l[2:-2])
+    return (f'<path d="{path}" fill="url(#hose)" stroke="#063d16" stroke-width="7"/>'
+            f'<path d="{luz}" fill="none" stroke="#b8ffc8" stroke-width="10" stroke-linecap="round" opacity="0.6"/>'
+            f'<rect x="455" y="500" width="170" height="80" rx="12" fill="#d4a62a" stroke="#6b4a00" stroke-width="6"/>'
+            f'<rect x="505" y="455" width="70" height="55" rx="10" fill="#e8263a" stroke="#7a0d18" stroke-width="6"/>'
+            f'<rect x="455" y="1440" width="170" height="80" rx="12" fill="#d4a62a" stroke="#6b4a00" stroke-width="6"/>')
+
+def tubo_medida(x, y0, y1, nivel, rotulo, s=1.0):
+    h = y0 - y1
+    out = (f'<rect x="{x-34}" y="{y1}" width="68" height="{h}" rx="30" fill="#fff" fill-opacity="0.08" stroke="#cfe0ff" stroke-width="5"/>'
+           f'<rect x="{x-24}" y="{y0-10-(h-20)*nivel:.0f}" width="48" height="{(h-20)*nivel:.0f}" rx="22" fill="#e8263a"/>')
+    for k in (range(1, 8) if h > 300 else []):
+        yy = y0 - 10 - (h - 20) * k / 7
+        out += f'<line x1="{x-60}" y1="{yy:.0f}" x2="{x-40}" y2="{yy:.0f}" stroke="#cfe0ff" stroke-width="3"/><text x="{x-70}" y="{yy+8:.0f}" font-family="Rubik" font-weight="800" font-size="22" fill="#cfe0ff" text-anchor="end">{k}</text>'
+    return out
+
+def cena(t):
+    """lista de camadas: (tipo 'svg'|'xray', mundo, transform da câmera, hud)"""
+    L = []
+    # ---------- A (orig. 0-4 s): close numa perna com a varize, câmera abrindo devagar. Tia DE FRENTE.
+    if t < T["B"]:
+        z = kf(t, [(0, 3.4), (T["B"], 1.55)], lambda x: ease_io(x) * 0.85 + x * 0.15)
+        cx = kf(t, [(0, 470), (T["B"], 540)], ease_io)
+        cy = kf(t, [(0, 1575), (T["B"], 1330)], ease_io)
+        cresce = clamp(0.6 + 0.4 * ease_out(t / 1.5))
+        world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", PARADA, extra=varizes(t, cresce, VAR_FRENTE))
+        hud = titulo("Varizes", t, ws("varizes"))
+        hud += pill(800, 700, "VARIZES", VERM, pop(t, ws("varizes")) * fade(t, ws("varizes"), T["B"]), 40)
+        for k, (x, y, cor, rr) in enumerate([(230, 640, VERM, -12), (850, 900, LARANJA, 14), (260, 1100, "#7B4FD6", 8)]):
+            hud += interrog(x, y, pop(t, ws("pernas") - 0.25 + 0.12 * k), cor, rr)
+        hud += flash(t, 0.0, 0.3, VERM, 0.35)
+        L.append(("svg", world, cam(cx, cy, z, shake_em(t, [0.0]), t), hud))
+        return L
+    # ---------- B (orig. 4-11 s): raio-x das pernas, câmera sobe com o sangue até o coração, abre no corpo todo, fecha nos pés
+    if t < T["C"]:
+        tc, tg, tpr = ws("coração"), ws("gravidade"), ws("própria")
+        z = kf(t, [(T["B"], 2.2), (ws("subir"), 2.2), (tc, 2.0), (tc + 0.4, 2.0), (tg + 0.5, 1.0), (tpr - 0.35, 1.0), (tpr + 0.25, 2.6)], ease_io)
+        cy = kf(t, [(T["B"], 1500), (ws("subir"), 1500), (tc, 1050), (tc + 0.4, 1050), (tg + 0.5, 960), (tpr - 0.35, 960), (tpr + 0.25, 1690)], ease_io)
+        sobe = ease_io(clamp((t - ws("subir")) / (tc - ws("subir") + 0.2)))
+        bonk = tg + 0.32
+        corpo = tia(t, 540, 1780, 1.55, "frente", PARADA)
+        hb = batida(t)
+        ov = trajeto_sangue(t, sobe if t < tg + 0.6 else None, hb=hb)
+        if t >= ws("E", 9.8): ov += brilho_pes(t, fade(t, ws("E", 9.8), T["C"] + 1, 0.3))
+        hud = titulo("Retorno do sangue", t, T["B"])
+        sg = pop(t, ws("enfrentando")) * fade(t, ws("enfrentando"), ws("E", 9.8) + 0.6)
         if sg > 0:
             hud += (f'<g transform="translate(900,{620+20*math.sin(t*5):.0f}) scale({sg:.3f})"><path d="M-26,-90 L26,-90 L26,20 L60,20 L0,100 L-60,20 L-26,20 Z" fill="{AMARELO}" stroke="{MARINHO}" stroke-width="7"/></g>'
                     + pill(900, 790, "GRAVIDADE", "#7B4FD6", sg, 34))
-        if maca_t - 0.3 <= t < maca_t + 1.4:
-            ft = t - (maca_t - 0.3)
-            ay = min(-100 + 2600 * ft * ft, 560) if ft < 0.6 else 560 - 260 * math.sin(min(1, (ft - 0.6) / 0.5) * math.pi) * 0.4 + 900 * max(0, ft - 0.85) ** 2
+        if tg - 0.3 <= t < tg + 1.4:  # maçã de Newton (acréscimo engraçado)
+            ft = t - (tg - 0.3)
+            ay = min(-100 + 2600 * ft * ft, 560) if ft < 0.6 else 560 - 104 * math.sin(min(1, (ft - 0.6) / 0.5) * math.pi) + 900 * max(0, ft - 0.85) ** 2
             ax = 560 + max(0, ft - 0.6) * 380
             hud += (f'<g transform="translate({ax:.0f},{ay:.0f}) rotate({ft*300:.0f})"><circle r="36" fill="#e8263a" stroke="#7a0d18" stroke-width="5"/>'
                     f'<path d="M0,-34 q4,-20 14,-26" stroke="#5a3a1a" stroke-width="6" fill="none"/><ellipse cx="16" cy="-46" rx="14" ry="7" fill="#2faa4a"/></g>')
-            if maca_t + 0.32 <= t < maca_t + 0.9:
-                hud += f'<text x="680" y="560" font-family="Rubik" font-weight="800" font-size="70" fill="{AMARELO}" stroke="{MARINHO}" stroke-width="5" transform="rotate(-10,680,560)" opacity="{1-(t-maca_t-0.32)/0.58:.2f}">TÓIM!</text>'
-        sb = pop(t, ws("bomba"))
-        if sb > 0 and t < T["D1"]:
-            hud += (f'<g transform="translate(200,1000) scale({sb:.3f})"><rect x="-80" y="-60" width="160" height="120" rx="24" fill="#cfd8e8" stroke="{MARINHO}" stroke-width="7"/>'
+            if bonk <= t < bonk + 0.58:
+                hud += f'<text x="680" y="560" font-family="Rubik" font-weight="800" font-size="70" fill="{AMARELO}" stroke="{MARINHO}" stroke-width="5" transform="rotate(-10,680,560)" opacity="{1-(t-bonk)/0.58:.2f}">TÓIM!</text>'
+        sb = pop(t, ws("bomba")) * fade(t, ws("bomba"), T["C"] + 1)
+        if sb > 0:
+            hud += (f'<g transform="translate(200,760) scale({sb:.3f})"><rect x="-80" y="-60" width="160" height="120" rx="24" fill="#cfd8e8" stroke="{MARINHO}" stroke-width="7"/>'
                     f'<rect x="-20" y="-110" width="40" height="52" fill="#9aa8c0" stroke="{MARINHO}" stroke-width="6"/><rect x="-60" y="-124" width="120" height="18" rx="9" fill="{MARINHO}"/>'
-                    f'<text y="16" font-family="Rubik" font-weight="800" font-size="34" text-anchor="middle" fill="{MARINHO}">BOMBA</text></g>' + icone_x(270, 930, pop(t, ws("própria"))))
-        L.append(("svg", base, cam(540, cyc, z, shake_em(t, [maca_t + 0.32]), t), ""))
-        L.append(("xray", corpo, cam(540, cyc, z, shake_em(t, [maca_t + 0.32]), t), ""))
-        L.append(("svg", ov, cam(540, cyc, z, shake_em(t, [maca_t + 0.32]), t), hud))
-        return L
-    # ---------- D1: as panturrilhas (Tia de lado, zoom no músculo)
-    if t < T["D2"]:
-        tp = ws("panturrilhas")
-        z = kf(t, [(T["D1"], 1.0), (tp - 0.15, 1.05), (tp + 0.3, 2.3), (T["D2"], 2.45)], back_out)
-        cy = kf(t, [(T["D1"], 1080), (tp - 0.15, 1080), (tp + 0.3, 1530), (T["D2"], 1540)], ease_out)
-        cx = kf(t, [(T["D1"], 540), (tp - 0.15, 540), (tp + 0.3, 500)], ease_out)
-        pose = dict(tronco=1 * math.sin(t * 1.7), ombro_f=4 + 3 * math.sin(t * 2.2) + 6 * fala_amp(t), cotovelo_f=10 + 8 * fala_amp(t), ombro_t=-3, cotovelo_t=8)
-        mus = ""
-        mo = ease_out((t - tp) / 0.35)
-        if mo > 0:
-            # músculo da panturrilha (gastrocnêmio) em vermelho estriado sobre a canela de trás da perna
-            mus = (f'<g opacity="{mo:.2f}" transform="translate(186,712) scale({0.6+0.4*mo:.2f})">'
-                   f'<path d="M0,-50 Q-38,-10 -30,40 Q-20,72 2,86 Q14,40 12,-44 Z" fill="#e8263a" stroke="#fff" stroke-width="4"/>'
-                   f'<path d="M-8,-36 Q-26,10 -4,70 M2,-38 Q-14,10 4,74 M-16,-20 Q-30,20 -14,56" stroke="#8a1520" stroke-width="2.5" fill="none"/></g>')
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "lado", pose, extra=mus)
-        hud = titulo("Bomba da panturrilha", t, T["D1"]) + callout(t, tp + 0.2, T["D2"] + 1, 820, 600, 620, 1000, "PANTURRILHA", VERM)
-        hud += callout(t, ws("Quem") + 0.1, tp, 260, 520, 540, 1500, "QUEM FAZ?", "#7B4FD6") if t < tp else ""
-        L.append(("svg", world, cam(cx, cy, z, 0, t), hud))
-        return L
-    # ---------- D2: bomba muscular (diagrama da referência) + Tia caminhando
+                    f'<text y="16" font-family="Rubik" font-weight="800" font-size="34" text-anchor="middle" fill="{MARINHO}">BOMBA</text></g>' + icone_x(270, 690, pop(t, tpr)))
+        return camadas_xray(t, corpo, ov, hud, cam(540, cy, z, shake_em(t, [bonk]), t))
+    # ---------- C (orig. 12-17 s): bomba da panturrilha, músculo aperta a veia e empurra o sangue; câmera fecha no fim
     if t < T["E"]:
-        td = t - T["D2"]
-        periodo = 1.0
-        ativo = t >= ws("caminha")
-        desl, aperto = bomba_passos(td, periodo) if ativo else (0, 0.0)
-        if not ativo: aperto = 0.0
-        z = kf(t, [(T["D2"], 1.3), (T["D2"] + 0.45, 1.0)], back_out)
-        world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#bgv)"/>'
-        world += musculo(540, 960, aperto, -1) + musculo(540, 960, aperto, 1)
-        world += veia(540, 95 - 10 * aperto, -40, 1960)
-        rng = np.random.RandomState(3)
-        for k in range(26):
-            y = (rng.rand() * 2200 - desl * 300 - td * 25 * ativo) % 2200 - 140
-            x = 540 + (rng.rand() - 0.5) * 120 * (1 - 0.3 * aperto)
-            world += globulo(x, y, 24, rng.rand() * 360 + t * 40)
-        for vy in (520, 1240):
-            ab = clamp(aperto * 1.6) if ativo else 0.15
-            world += valvula(540, vy, 88 - 10 * aperto, ab)
-        world += f'<rect width="{WW}" height="{HH}" fill="url(#vin)"/>'
-        hud = titulo("Bomba muscular", t, T["D2"])
-        # setas amarelas para cima a cada contração
+        tw = ws("caminha"); periodo = 1.0
+        ativo = t >= tw
+        desl, aperto = bomba_passos(t - tw, periodo) if ativo else (0, 0.0)
+        z = kf(t, [(T["C"], 1.0), (ws("empurram"), 1.0), (T["E"], 1.35)], ease_io)
+        world = diagrama_musculo(t, aperto, desl)
+        hud = titulo("Bomba da panturrilha", t, T["C"]) + pill(540, 1180, "PANTURRILHA", VERM, pop(t, ws("panturrilhas")), 40)
         if aperto > 0.05:
             for k in range(3):
-                yy = 1100 - 300 * k - 60 * aperto
+                yy = 1060 - 300 * k - 60 * aperto
                 hud += f'<path d="M{540-28},{yy} L540,{yy-44} L{540+28},{yy}" fill="none" stroke="{AMARELO}" stroke-width="12" stroke-linecap="round" opacity="{aperto:.2f}"/>'
-        hud += callout(t, ws("contraem"), T["E"], 230, 1220, 330, 1080, "CONTRAI", VERM) + pill(850, 1200, "SOBE!", VERDE, pop(t, ws("cima", 19)), 40)
-        # Tia caminhando no "medalhão" (para manter a Tia sempre em cena)
-        if ativo:
-            fase = (t - ws("caminha")) * 2 * math.pi / (2 * periodo)
-        else:
-            fase = 0
-        sm = pop(t, T["D2"] + 0.1)
-        if sm > 0:
-            ab = abertura(t); tn.ABERTURA_LADO = ab
-            inner = tf.tia_svg("lado", tf.pose_caminhada(fase, 1.0 if ativo else 0.0), "feliz")
-            tn.ABERTURA_LADO = None
-            inner = inner[inner.index(">") + 1: inner.rindex("</svg>")]
-            hud += (f'<g transform="translate(870,470) scale({sm:.3f})"><circle r="170" fill="{AZ1}" stroke="#fff" stroke-width="10"/>'
-                    f'<clipPath id="cl"><circle r="165"/></clipPath><g clip-path="url(#cl)"><rect x="-170" y="60" width="340" height="120" fill="#163f99"/>'
-                    f'<g transform="translate(0,{140 + 4*abs(math.sin(fase))}) scale(0.4) translate(-200,-{tn.CHAO})">{inner}</g></g></g>')
+        hud += pill(850, 1200, "SOBE!", VERDE, pop(t, ws("cima", 19)), 40)
+        fase = (t - tw) * 2 * math.pi / (2 * periodo) if ativo else 0
+        hud += medalhao(t, pop(t, tw - 0.2), tia_lado_inner(t, tf.pose_caminhada(fase, 1.0 if ativo else 0.0)), dy=4 * abs(math.sin(fase)))
         L.append(("svg", world, cam(540, 960, z, 0, t), hud))
         return L
-    # ---------- E: válvulas impedem a volta
-    if t < T["F1"]:
-        te = t - T["E"]
-        z = kf(t, [(T["E"], 1.0), (ws("válvulas") - 0.1, 1.0), (ws("válvulas") + 0.35, 1.45), (ws("impedem"), 1.45), (ws("baixo"), 1.6)], back_out)
-        cy = kf(t, [(T["E"], 960), (ws("válvulas") + 0.35, 900)], ease_out)
-        ciclo = (te % 1.6) / 1.6
-        ab = ease_io(clamp(ciclo / 0.4)) if ciclo < 0.55 else 1 - back_out((ciclo - 0.55) / 0.2, 2.5)
-        tv = ws("volte")
-        world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#bgv)"/>' + veia(540, 170, -60, 1980)
-        rng = np.random.RandomState(5)
-        subida = sum(ease_out(clamp(((te - k * 1.6) % 99) / 0.6)) for k in range(int(te / 1.6) + 1))
-        for k in range(18):
-            y0 = rng.rand() * 2200
-            y = (y0 - 260 * subida) % 2200 - 140
-            if t > tv and 500 < y < 900:  # quando tentam voltar, batem na válvula e quicam
-                y = 880 - 40 * abs(math.sin((t - tv) * 8)) * math.exp(-(t - tv) * 2)
-            x = 540 + (rng.rand() - 0.5) * 240
-            world += globulo(x, y, 34, rng.rand() * 360 + t * 30)
-        for vy in (900, 1640):
-            a = ab if t < tv else 0.0
-            world += valvula(540, vy, 162, a)
-        world += f'<rect width="{WW}" height="{HH}" fill="url(#vin)"/>'
-        hud = titulo("Válvulas das veias", t, T["E"])
-        hud += callout(t, ws("válvulas") + 0.1, T["F1"], 820, 640, 640, 840, "VÁLVULA", "#7B4FD6")
-        if t > tv:
-            hud += icone_ok(830, 1150, pop(t, ws("baixo") + 0.1))
-            hud += f'<path d="M300,1100 L300,1240 M260,1200 L300,1240 L340,1200" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" opacity="{fade(t, tv, T["F1"]):.2f}"/>' + icone_x(300, 1080, pop(t, tv) * 0.7)
+    # ---------- E (orig. 18-22 s): close na veia com as válvulas abrindo para cima; volta para o diagrama no fim
+    if t < T["F"]:
+        te = t - T["E"]; tv = ws("volte"); tb = ws("baixo")
+        if t < tb + 0.3:
+            z = kf(t, [(T["E"], 1.0), (tv, 1.15)], ease_io)
+            ciclo = (te % 1.6) / 1.6
+            ab = ease_io(clamp(ciclo / 0.4)) if ciclo < 0.55 else 1 - back_out((ciclo - 0.55) / 0.2, 2.5)
+            world = fibras_laterais() + veia(540, 210, -60, 1980)
+            rng = np.random.RandomState(5)
+            subida = sum(ease_out(clamp((te - k * 1.6) / 0.6)) for k in range(int(te / 1.6) + 1))
+            for k in range(18):
+                y = (rng.rand() * 2200 - 260 * subida) % 2200 - 140
+                if t > tv and 600 < y < 960:
+                    y = 940 - 40 * abs(math.sin((t - tv) * 8)) * math.exp(-(t - tv) * 2)
+                world += globulo(540 + (rng.rand() - 0.5) * 280, y, 36, rng.rand() * 360 + t * 30)
+            world += valvula(540, 960, 200, ab if t < tv else 0.0) + f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>'
+            hud = titulo("Válvulas das veias", t, T["E"]) + callout(t, ws("válvulas") + 0.1, tb + 0.3, 840, 640, 660, 900, "VÁLVULA", "#7B4FD6")
+            hud += icone_ok(830, 1180, pop(t, tb)) if t > tv else ""
+            L.append(("svg", world, cam(540, 960, z, 0, t), hud))
+        else:  # "válvulas." no original: abre para o diagrama do músculo
+            z = kf(t, [(tb + 0.3, 1.6), (T["F"], 1.0)], back_out)
+            L.append(("svg", diagrama_musculo(t, 0.0, 0.0, ab_valv=0.1), cam(540, 960, z, 0, t), titulo("Válvulas das veias", t, T["E"])))
+        return L
+    # ---------- F (orig. 22-28 s): diagrama parado (panturrilha não aperta), contador de horas, câmera fecha na veia e o sangue pesa na válvula
+    if t < T["G1"]:
+        th = ws("horas", 27); tm = ws("essa", 30)
+        z = kf(t, [(T["F"], 1.0), (tm, 1.25), (ws("menos", 31) + 0.2, 3.2), (T["G1"], 3.4)], ease_io)
+        cy = kf(t, [(T["F"], 960), (tm, 960), (ws("menos", 31) + 0.2, 900)], ease_io)
+        world = diagrama_musculo(t, 0.0, (t - T["F"]) * 0.05, escuro=0.12, ab_valv=0.0)
+        if t > tm:  # sangue acumulando em cima da válvula do meio, com brilho
+            acc = ease_out((t - tm) / 1.2)
+            world += f'<circle cx="540" cy="900" r="{90+30*acc:.0f}" fill="url(#glow)" opacity="{0.8*acc:.2f}"/>'
+            rng = np.random.RandomState(11)
+            for k in range(int(14 * acc)):
+                world += globulo(540 + (rng.rand() - 0.5) * 120, 930 - rng.rand() * 140, 22, rng.rand() * 360)
+        hud = titulo("Bomba muscular", t, T["F"])
+        sh = pop(t, th)
+        if sh > 0:
+            horas = int(clamp((t - th) / 1.6) * 7) + 1
+            hud += (f'<g transform="translate(540,1200) scale({sh:.3f})"><rect x="-130" y="-56" width="260" height="112" rx="26" fill="#2a1a1a" fill-opacity="0.85" stroke="#fff" stroke-opacity="0.3" stroke-width="3"/>'
+                    f'<text x="-50" y="28" font-family="Rubik" font-weight="800" font-size="80" fill="{AMARELO}" text-anchor="middle">{horas}</text>'
+                    f'<text x="40" y="22" font-family="Rubik" font-weight="800" font-size="40" fill="#fff" text-anchor="middle">horas</text></g>')
+        # acréscimo: a Tia no medalhão, sentada e depois parada em pé
+        sentada = t < ws("parado")
+        if sentada:
+            inner = tia_lado_inner(t, dict(tronco=-4, coxa_f=88, coxa_t=86, joelho_f=-92, joelho_t=-90, ombro_f=20, cotovelo_f=60, ombro_t=15, cotovelo_t=50))
+            cad = '<rect x="-80" y="95" width="120" height="14" rx="6" fill="#0A1C54"/><rect x="-80" y="20" width="14" height="120" rx="6" fill="#12307a"/>'
+            md = medalhao(t, pop(t, ws("sentado") - 0.3) * fade(t, T["F"], tm + 0.4), inner, dy=0)
+            md = md.replace('<g transform="translate(0,140', f'{cad}<g transform="translate(0,140') if md else md
+            hud += md
+        else:
+            hud += medalhao(t, fade(t, T["F"], tm + 0.4), tia_lado_inner(t, {}))
+            hud += zzz(820, 380, t, fade(t, ws("parado") + 0.3, tm + 0.4))
+        hud += pill(540, 1060, "TRABALHA MENOS", VERM, pop(t, ws("menos", 31)) * fade(t, ws("menos", 31), T["G1"] + 1), 36)
         L.append(("svg", world, cam(540, cy, z, 0, t), hud))
         return L
-    # ---------- F1/F2: horas sentado ou parado em pé
-    if t < T["F3"]:
-        sentada = t < T["F2"]
-        tf_ = t - T["F1"]
-        # passagem do tempo acelerada
-        ang = tf_ * 9
-        luz = 0.5 + 0.5 * math.sin(tf_ * 2.2)
-        world = fundo_azul()
-        if sentada:
-            pose = dict(tronco=-4 + 2 * math.sin(t * 1.6), coxa_f=88, coxa_t=86, joelho_f=-92, joelho_t=-90, ombro_f=20 + 5 * fala_amp(t), cotovelo_f=60, ombro_t=15, cotovelo_t=50)
-            dy = tn.CHAO - max(tn._pe_info(208, 511, 88, -92, None)[3], tn._pe_info(202, 511, 86, -90, None)[3])
-            sc = 1.45
-            hipy = 1780 + (505 + dy - tn.CHAO) * sc
-            cad = (f'<rect x="300" y="{hipy+48:.0f}" width="300" height="34" rx="12" fill="{MARINHO}"/>'
-                   f'<rect x="300" y="{hipy-300:.0f}" width="34" height="380" rx="12" fill="#12307a"/>'
-                   f'<rect x="312" y="{hipy+80:.0f}" width="24" height="{1780-hipy-80:.0f}" fill="{MARINHO}"/><rect x="566" y="{hipy+80:.0f}" width="24" height="{1780-hipy-80:.0f}" fill="{MARINHO}"/>')
-            world += cad + tia(t, 520, 1780, sc, "lado", pose)
-            z = kf(t, [(T["F1"], 1.5), (T["F1"] + 0.5, 1.0)], back_out)
-        else:
-            sway = math.sin((t - T["F2"]) * 1.4)
-            pose = dict(tronco=2 * sway, ombro_f=-2 + 2 * sway, cotovelo_f=6, ombro_t=2, cotovelo_t=6)
-            world += tia(t, 540, 1780, 1.55, "lado", pose)
-            z = kf(t, [(T["F2"], 1.35), (T["F2"] + 0.4, 1.0)], back_out)
-        hud = titulo("Muitas horas parada", t, T["F1"])
-        hud += f'<rect width="{WW}" height="{HH}" fill="#000" opacity="{0.18*luz:.2f}"/>'
-        hud += relogio(850, 520, pop(t, ws("horas", 27)), ang * 12, ang)
-        hud += pill(850, 660, "+8 HORAS", AMARELO, pop(t, ws("horas", 27) + 0.1), 36, tc=MARINHO, borda=MARINHO)
-        hud += pill(250, 600, "SENTADA" if sentada else "EM PÉ", "#7B4FD6", pop(t, ws("sentado") if sentada else T["F2"]), 38)
-        if not sentada: hud += zzz(360, 760, t, fade(t, T["F2"] + 0.3, T["F3"]))
-        L.append(("svg", world, cam(540, 1080, z, 0, t), hud))
+    # ---------- G1 (orig. 29-33 s): em pé x deitada, tubo de pressão subindo, x7
+    if t < T["G1b"]:
+        z = kf(t, [(T["G1"], 1.3), (T["G1"] + 0.6, 1.0)], ease_out)
+        niv = ease_io(clamp((t - ws("aumenta")) / 0.9))
+        chao = 1300
+        base = fundo_xray() + f'<rect x="-60" y="{chao}" width="1200" height="700" fill="#0a1d48"/><rect x="-60" y="{chao}" width="1200" height="4" fill="#3d6bd8" opacity="0.7"/>'
+        pe = tia(t, 640, chao, 0.92, "frente", PARADA)
+        deitada = (f'<g transform="translate(330,{chao-38}) rotate(-90) scale(0.62) translate(-200,-{tn.CHAO})">'
+                   f'{tia_lado_inner(t, {})}</g>')
+        ov = brilho_pes(t, 1.0, 610, chao - 20)
+        ov += tubo_medida(900, chao, 560, 0.05 + 0.95 * niv, "EM PÉ") + tubo_medida(420, chao, chao - 150, 0.66, "DEITADA")
+        hud = titulo("Pressão nas veias", t, T["G1"]) + pill(880, 510, "EM PÉ", "#0A1C54", pop(t, ws("pressão")), 28, borda="#cfe0ff")
+        hud += pill(420, chao - 190, "DEITADA", "#0A1C54", pop(t, ws("pressão")), 28, borda="#cfe0ff")
+        sx = pop(t, ws("aumenta") + 0.15)
+        if sx > 0:
+            hud += (f'<g transform="translate(200,800) scale({sx:.3f})"><rect x="-90" y="-60" width="180" height="120" rx="24" fill="#2a1a1a" fill-opacity="0.85"/>'
+                    f'<text y="30" font-family="Rubik" font-weight="800" font-size="86" fill="#ff4a5a" text-anchor="middle">×7</text></g>')
+        L.append(("svg", base, cam(540, 960, z, 0, t), ""))
+        L.append(("xray", pe + deitada, cam(540, 960, z, 0, t), ""))
+        L.append(("svg", ov, cam(540, 960, z, 0, t), hud))
         return L
-    # ---------- F3: bomba muscular trabalha menos (músculo preguiçoso)
-    if t < T["G1"]:
-        td = t - T["F3"]
-        desl, aperto = bomba_passos(td, 2.4)
-        aperto *= 0.25
-        world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#bgv)"/>' + musculo(540, 960, aperto, -1) + musculo(540, 960, aperto, 1) + veia(540, 95, -40, 1960)
-        rng = np.random.RandomState(3)
-        for k in range(26):
-            y = (rng.rand() * 2200 - desl * 40) % 2200 - 140
-            world += globulo(540 + (rng.rand() - 0.5) * 120, y, 24, rng.rand() * 360)
-        for vy in (520, 1240): world += valvula(540, vy, 88, 0.2)
-        world += f'<rect width="{WW}" height="{HH}" fill="url(#vin)"/><rect width="{WW}" height="{HH}" fill="#000" opacity="0.25"/>'
-        z = kf(t, [(T["F3"], 1.25), (T["F3"] + 0.4, 1.0), (T["G1"], 1.06)], back_out)
-        hud = titulo("Bomba muscular", t, T["F3"]) + zzz(700, 700, t) + zzz(330, 1000, t + 0.5)
-        # bateria fraca
-        sb = pop(t, ws("menos", 31))
-        if sb > 0:
-            hud += (f'<g transform="translate(540,560) scale({sb:.3f})"><rect x="-110" y="-50" width="220" height="100" rx="16" fill="#fff" stroke="{MARINHO}" stroke-width="8"/>'
-                    f'<rect x="110" y="-20" width="18" height="40" rx="4" fill="{MARINHO}"/><rect x="-96" y="-36" width="{40 if int(t*4)%2 else 0}" height="72" rx="8" fill="{VERM}"/></g>' + pill(540, 680, "TRABALHA MENOS", VERM, sb, 36))
-        L.append(("svg", world, cam(540, 960, z, 0, t), hud))
-        return L
-    # ---------- G1: pressão aumenta (raio-x de frente + medidor)
+    # ---------- G1b (orig. 34 s "con los años"): ampulheta no fundo roxo
     if t < T["G2"]:
-        tg = t - T["G1"]
-        z = kf(t, [(T["G1"], 1.2), (T["G1"] + 0.5, 1.0)], back_out)
-        pres = ease_io(clamp((t - ws("pressão")) / 2.0))
-        pose = gesto(t, [(T["G1"], dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0)),
-                         (ws("aumenta") - 0.2, dict(ombro_e=30, ombro_d=12, cotovelo_e=70, cotovelo_d=0)),
-                         (ws("tempo") + 0.1, dict(ombro_e=12, ombro_d=12, cotovelo_e=-10, cotovelo_d=-10))])
-        base = f'<rect x="-60" y="-60" width="1200" height="2040" fill="#0b1f4d"/>'
-        corpo = tia(t, 540, 1780, 1.55, "frente", pose)
-        ov = ""
-        for xx in (496, 584):
-            ov += f'<rect x="{xx-14}" y="{1745-420*pres:.0f}" width="28" height="{420*pres:.0f}" rx="14" fill="#ff3a4a" opacity="0.7"/>'
-            ov += f'<circle cx="{xx}" cy="1745" r="{40+30*pres+8*math.sin(t*10)*pres:.0f}" fill="url(#glow)"/>'
-        hud = titulo("Pressão nas veias", t, T["G1"])
-        # medidor
-        sg = pop(t, ws("pressão"))
-        if sg > 0:
-            a = -120 + 240 * pres + 4 * math.sin(t * 25) * pres
-            hud += (f'<g transform="translate(860,620) scale({sg:.3f})"><path d="M-110,40 A120,120 0 1 1 110,40" fill="#fff" stroke="{MARINHO}" stroke-width="9"/>'
-                    f'<path d="M-96,10 A104,104 0 0 1 -50,-82" stroke="{VERDE}" stroke-width="18" fill="none"/><path d="M-44,-86 A104,104 0 0 1 44,-86" stroke="{AMARELO}" stroke-width="18" fill="none"/>'
-                    f'<path d="M50,-82 A104,104 0 0 1 96,10" stroke="{VERM}" stroke-width="18" fill="none"/>'
-                    f'<line x1="0" y1="0" x2="{90*math.sin(math.radians(a)):.1f}" y2="{-90*math.cos(math.radians(a)):.1f}" stroke="#111" stroke-width="9" stroke-linecap="round"/><circle r="12" fill="#111"/></g>'
-                    + pill(860, 760, "PRESSÃO ALTA", VERM, sg, 36))
-        hud += ampulheta(210, 640, pop(t, ws("tempo")), clamp((t - ws("tempo")) / 1.2))
-        L.append(("svg", base, cam(540, 1060, z, 0, t), ""))
-        L.append(("xray", corpo, cam(540, 1060, z, 0, t), ""))
-        L.append(("svg", ov, cam(540, 1060, z, 0, t), hud))
+        z = kf(t, [(T["G1b"], 1.15), (T["G2"], 1.0)], ease_out)
+        world = fundo_roxo() + ampulheta(540, 900, 1.9 * pop(t, ws("tempo") - 0.1), clamp((t - ws("tempo")) / 1.1))
+        L.append(("svg", world, cam(540, 960, z, 0, t), titulo("Com o tempo", t, T["G1b"])))
         return L
-    # ---------- G2 / H1: válvula falha, sangue retorna, veia dilata
+    # ---------- G2/H1 (orig. 36-41 s): a válvula deixa de fechar, o sangue cai para trás, se acumula e estica a veia
     if t < T["H2"]:
         falha_t = ws("funcionar")
         f = ease_out(clamp((t - falha_t) / 0.6))
         bojo = ease_io(clamp((t - ws("aumentando")) / 2.2)) if t >= T["H1"] else 0
-        z = kf(t, [(T["G2"], 1.3), (T["G2"] + 0.45, 1.0), (ws("retorna") - 0.1, 1.0), (ws("retorna") + 0.3, 1.18), (ws("dilatarem"), 1.18), (ws("dilatarem") + 0.35, 1.0)], back_out)
+        z = kf(t, [(T["G2"], 1.25), (T["G2"] + 0.5, 1.0), (T["H2"], 1.12)], ease_io)
         s = shake_em(t, [ws("corretamente")]) + shake_em(t, [ws("dilatarem")]) * 0.7
         world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#bgv)"/>' + veia(540, 170, -60, 1980, bojo)
         rng = np.random.RandomState(9)
-        tq = t - T["H1"]
-        for k in range(22):
-            y0 = rng.rand() * 2000 - 60
-            if t < T["H1"]:
-                y = (y0 - 120 * (t - T["G2"])) % 2100 - 60
-            else:  # sangue volta e se acumula embaixo
-                y = min(y0 + 260 * tq * (0.6 + rng.rand()), 1560 + rng.rand() * 340)
-            x = 540 + (rng.rand() - 0.5) * (240 + 100 * bojo)
-            world += globulo(x, y, 34, rng.rand() * 360 + t * 20)
-        ab = 0.5 + 0.5 * math.sin(t * 6) if t < falha_t else 0.5
-        world += valvula(540, 820, 162 + 30 * bojo, ab, f) + valvula(540, 1500, 162 + 30 * bojo, 0.3 + 0.3 * math.sin(t * 5), f * 0.5)
+        tq = max(0, t - ws("retorna"))
+        for k in range(24):
+            y0 = rng.rand() * 700 + 80  # bolo de sangue em cima da válvula (como no original)
+            y = y0 if t < ws("retorna") else min(y0 + 380 * tq * (0.6 + rng.rand()), 1500 + rng.rand() * 380)
+            world += globulo(540 + (rng.rand() - 0.5) * (240 + 100 * bojo), y, 34, rng.rand() * 360 + t * 10)
+        world += valvula(540, 860, 162 + 30 * bojo, 0.0, f) + valvula(540, 1560, 162 + 30 * bojo, 0.25, f * 0.4)
         if t > T["H1"]:
-            world += f'<circle cx="540" cy="1650" r="{260+60*math.sin(t*4):.0f}" fill="url(#glow)" opacity="{0.35*bojo:.2f}"/>'
-        world += f'<rect width="{WW}" height="{HH}" fill="url(#vin)"/>'
-        hud = titulo("Válvulas das veias", t, T["G2"])
-        hud += icone_x(820, 700, pop(t, ws("corretamente")))
-        hud += callout(t, ws("válvulas", 36.5) + 0.1, T["H1"], 260, 560, 470, 800, "VÁLVULA", "#7B4FD6")
+            world += f'<circle cx="540" cy="1650" r="{280+40*math.sin(t*3):.0f}" fill="url(#glow)" opacity="{0.4*bojo:.2f}"/>'
+        world += f'<rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>'
+        hud = titulo("Válvulas das veias", t, T["G2"]) + icone_x(820, 760, pop(t, ws("corretamente")))
+        hud += callout(t, ws("válvulas", 36.5) + 0.1, T["H1"], 260, 600, 470, 840, "VÁLVULA", "#7B4FD6")
         if t > ws("retorna"):
             for k in range(3):
-                yy = 700 + 260 * k + 40 * math.sin(t * 6 + k)
-                hud += f'<path d="M{760},{yy:.0f} L{760},{yy+90:.0f} M730,{yy+60:.0f} L760,{yy+90:.0f} L790,{yy+60:.0f}" stroke="{AMARELO}" stroke-width="12" fill="none" stroke-linecap="round" opacity="{fade(t, ws("retorna"), T["H2"]):.2f}"/>'
+                yy = 700 + 260 * k
+                hud += f'<path d="M780,{yy:.0f} L780,{yy+90:.0f} M750,{yy+60:.0f} L780,{yy+90:.0f} L810,{yy+60:.0f}" stroke="{AMARELO}" stroke-width="12" fill="none" stroke-linecap="round" opacity="{fade(t, ws("retorna"), T["H2"]):.2f}"/>'
             hud += pill(250, 1180, "VOLTA!", VERM, pop(t, ws("retorna")), 40)
-        if t > ws("pressão", 43.8):
-            hud += pill(820, 1180, "PRESSÃO ALTA", VERM, pop(t, ws("pressão", 43.8)), 34)
         L.append(("svg", world, cam(540, 1000, z, s, t), hud))
         return L
-    # ---------- H2: mangueira estufando (gag da referência)
+    # ---------- H2 (orig. 42-44 s): mangueira tapada: reta, estufa e se torce
     if t < T["I"]:
         th = t - T["H2"]
-        inch = ease_out(clamp(th / 1.3))
-        wob = math.sin(th * 18) * math.exp(-th * 1.5)
-        z = kf(t, [(T["H2"], 1.25), (T["H2"] + 0.4, 1.0)], back_out)
-        world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="#8a5a2a"/><rect width="{WW}" height="{HH}" fill="url(#vin)"/>'
-        pts_l, pts_r = [], []
-        for k in range(41):
-            y = 560 + 900 * k / 40
-            d = 70 + (32 * inch + 8 * wob) * (1 + math.sin(k / 40 * math.pi * 5)) * math.sin(k / 40 * math.pi)
-            pts_l.append((540 - d, y)); pts_r.append((540 + d, y))
-        path = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts_l) + " L" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts_r[::-1]) + " Z"
-        world += (f'<path d="{path}" fill="url(#hose)" stroke="#063d16" stroke-width="7"/>'
-                  f'<rect x="455" y="500" width="170" height="80" rx="12" fill="#d4a62a" stroke="#6b4a00" stroke-width="6"/><rect x="505" y="455" width="70" height="55" rx="10" fill="#e8263a" stroke="#7a0d18" stroke-width="6"/>'
-                  f'<rect x="455" y="1440" width="170" height="80" rx="12" fill="#d4a62a" stroke="#6b4a00" stroke-width="6"/>')
-        hud = titulo("Igual mangueira", t, T["H2"]) + pill(830, 760, "ESTUFOU!", LARANJA, pop(t, ws("dilatarem")), 38)
-        L.append(("svg", world, cam(540, 1000, z, shake_em(t, [ws("dilatarem")]) * 0.6, t), hud))
+        inch = 0.45 * ease_out(clamp((t - ws("dilatarem")) / 0.8)) + 0.55 * ease_out(clamp((t - ws("inchadas")) / 0.8))
+        torce = back_out(clamp((t - ws("tortuosas")) / 0.6))
+        wob = math.sin(th * 16) * (math.exp(-max(0, t - ws("dilatarem")) * 2.5) * (t > ws("dilatarem")) + math.exp(-max(0, t - ws("inchadas")) * 2.5) * (t > ws("inchadas")))
+        z = kf(t, [(T["H2"], 1.2), (T["H2"] + 0.5, 1.0)], ease_out)
+        world = f'<rect x="-60" y="-60" width="1200" height="2040" fill="#8a5a2a"/><rect x="-60" y="-60" width="1200" height="2040" fill="url(#vin)"/>' + mangueira(t, inch, torce, wob)
+        hud = titulo("Igual mangueira tapada", t, T["H2"]) + pill(830, 760, "ESTUFOU!", LARANJA, pop(t, ws("dilatarem")), 38)
+        hud += pill(250, 900, "INCHADA", VERM, pop(t, ws("inchadas")), 36) + pill(830, 1060, "TORTA", "#7B4FD6", pop(t, ws("tortuosas")), 36)
+        L.append(("svg", world, cam(540, 1000, z, shake_em(t, [ws("dilatarem"), ws("inchadas")]) * 0.6, t), hud))
         return L
-    # ---------- I: inchadas, tortuosas e visíveis (Tia de costas, close nas pernas)
+    # ---------- I (orig. 49-53 s): close na perna com a varize e o ponto de brilho (Tia de frente)
     if t < T["J"]:
-        ti = t - T["I"]
-        cresce = clamp(0.35 + 0.65 * ease_io(ti / 3.6))
-        z = kf(t, [(T["I"], 1.0), (T["I"] + 0.6, 2.4), (T["J"], 2.6)], ease_io)
-        cy = kf(t, [(T["I"], 1080), (T["I"] + 0.6, 1560), (T["J"], 1580)], ease_io)
-        ext = varizes(t, cresce, VAR_PTS) + varizes(t + 3, cresce * 0.6, [(140, 630, 690, 5, 0.6), (262, 630, 690, 5, 2.2)])
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "costas", POSE_COSTAS(t), extra=ext)
-        hud = titulo("Varizes", t, T["I"])
-        hud += pill(260, 560, "INCHADAS", VERM, pop(t, ws("inchadas")), 38)
-        hud += pill(800, 700, "TORTUOSAS", "#7B4FD6", pop(t, ws("tortuosas")), 38)
-        hud += pill(300, 860, "VISÍVEIS", LARANJA, pop(t, ws("visíveis")), 38)
-        L.append(("svg", world, cam(540, cy, z, 0, t), hud))
+        z = kf(t, [(T["I"], 3.0), (T["J"], 2.7)], ease_io)
+        world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", PARADA, extra=varizes(t, 1.0, VAR_FRENTE)
+                                   + f'<circle cx="152" cy="735" r="{22+5*math.sin(t*6):.1f}" fill="url(#glow)" opacity="0.9"/>')
+        hud = titulo("Varizes", t, T["I"]) + pill(800, 1150, "VISÍVEIS", LARANJA, pop(t, ws("visíveis")), 38)
+        L.append(("svg", world, cam(470, 1580, z, 0, t), hud))
         return L
-    # ---------- J: genética, idade, gravidez (Tia de frente contando nos dedos)
+    # ---------- J (orig. 34-35 s): fundo roxo, ampulheta, gestante e DNA
     if t < T["K1"]:
-        z = kf(t, [(T["J"], 1.3), (T["J"] + 0.45, 1.0), (T["K1"], 1.05)], back_out)
-        pose = gesto(t, [(T["J"], dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0)),
-                         (ws("genética") - 0.15, dict(ombro_e=60, ombro_d=10, cotovelo_e=80, cotovelo_d=0)),
-                         (ws("idade") - 0.15, dict(ombro_e=12, ombro_d=60, cotovelo_e=0, cotovelo_d=80)),
-                         (ws("gravidez") - 0.15, dict(ombro_e=14, ombro_d=14, cotovelo_e=-40, cotovelo_d=-40)),
-                         (ws("problema") - 0.1, dict(ombro_e=24, ombro_d=24, cotovelo_e=30, cotovelo_d=30)),
-                         (ws("problema") + 0.4, dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0))])
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", pose)
+        z = kf(t, [(T["J"], 1.12), (T["K1"], 1.0)], ease_io)
+        world = fundo_roxo() + f'<ellipse cx="540" cy="1210" rx="460" ry="30" fill="#000" opacity="0.25"/>'
+        sg = pop(t, ws("gravidez"))
+        gest = ""
+        if sg > 0:
+            gest = (f'<g transform="translate(540,1200) scale({sg:.3f})"><g transform="scale(0.72) translate(-200,-{tn.CHAO})">{tia_lado_inner(t, {})}'
+                    f'<circle cx="236" cy="610" r="44" fill="url(#glow)" opacity="0.9"/></g></g>')
         hud = titulo("Fatores de risco", t, T["J"])
-        hud += dna(190, 620, pop(t, ws("genética")), t) + pill(190, 780, "GENÉTICA", "#7B4FD6", pop(t, ws("genética") + 0.05), 32)
-        hud += ampulheta(890, 600, pop(t, ws("idade")), clamp((t - ws("idade")) / 2)) + pill(890, 780, "IDADE", LARANJA, pop(t, ws("idade") + 0.05), 32)
-        hud += gravidez(880, 1010, pop(t, ws("gravidez"))) + pill(880, 1150, "GRAVIDEZ", "#d0407a", pop(t, ws("gravidez") + 0.05), 32)
-        L.append(("svg", world, cam(540, 1080, z, 0, t), hud))
+        hud += dna(860, 900, 1.6 * pop(t, ws("genética")), t) + pill(860, 1150, "GENÉTICA", "#7B4FD6", pop(t, ws("genética") + 0.05), 30)
+        hud += ampulheta(220, 900, 1.6 * pop(t, ws("idade")), clamp((t - ws("idade")) / 2)) + pill(220, 1150, "IDADE", LARANJA, pop(t, ws("idade") + 0.05), 30)
+        hud += pill(540, 1250, "GRAVIDEZ", "#d0407a", pop(t, ws("gravidez") + 0.05), 30)
+        L.append(("svg", world, cam(540, 960, z, 0, t), ""))
+        if gest: L.append(("xray", gest, cam(540, 960, z, 0, t), ""))
+        L.append(("svg", "", cam(540, 960, z, 0, t), hud))
         return L
-    # ---------- K1: é por isso... nas pernas (costas, câmera desce até as pernas)
+    # ---------- K1 (orig. 53 s "por eso salen"): perna com a varize
     if t < T["K2"]:
-        z = kf(t, [(T["K1"], 1.0), (ws("principalmente"), 1.1), (ws("pernas", 60) + 0.1, 2.3), (T["K2"], 2.4)], back_out)
-        cy = kf(t, [(T["K1"], 1080), (ws("principalmente"), 1080), (ws("pernas", 60) + 0.1, 1560)], ease_out)
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "costas", POSE_COSTAS(t), extra=varizes(t, 1.0, VAR_PTS))
-        hud = titulo("Varizes", t, T["K1"]) + callout(t, ws("pernas", 60), T["K2"], 830, 1180, 640, 1560, "PERNAS", VERM)
-        L.append(("svg", world, cam(540, cy, z, shake_em(t, [ws("pernas", 60)]) * 0.5, t), hud))
+        z = kf(t, [(T["K1"], 2.2), (T["K2"], 2.9)], ease_io)
+        world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", PARADA, extra=varizes(t, 1.0, VAR_FRENTE))
+        hud = titulo("Varizes", t, T["K1"]) + pill(800, 1150, "NAS PERNAS", VERM, pop(t, ws("principalmente")), 38)
+        L.append(("svg", world, cam(480, 1520, z, 0, t), hud))
         return L
-    # ---------- K2: vencer a gravidade até o coração (raio-x)
+    # ---------- K2 (orig. 54-56 s): raio-x, das pernas para o corpo inteiro; sangue sobe até o coração
     if t < T["L"]:
-        z = kf(t, [(T["K2"], 1.25), (T["K2"] + 0.5, 1.0), (ws("coração", 63), 1.0), (ws("coração", 63) + 0.4, 1.5)], back_out)
-        cyc = kf(t, [(T["K2"], 1100), (ws("coração", 63), 1080), (ws("coração", 63) + 0.4, 1020)], ease_out)
-        pose = gesto(t, [(T["K2"], dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0)),
-                         (ws("vencer") - 0.2, dict(ombro_e=40, ombro_d=40, cotovelo_e=95, cotovelo_d=95)),
-                         (ws("coração", 63) - 0.2, dict(ombro_e=20, ombro_d=12, cotovelo_e=-55, cotovelo_d=0))])
-        base = f'<rect x="-60" y="-60" width="1200" height="2040" fill="#0b1f4d"/>'
-        corpo = tia(t, 540, 1780, 1.55, "frente", pose)
-        xs, y_pe, y_cor = 496, 1745, 1105
-        sobe = ease_io(clamp((t - ws("sangue", 61)) / (ws("coração", 63) - ws("sangue", 61))))
-        yb = lerp(y_pe, y_cor, sobe)
-        hb = batida(t, 90)
-        big = pop(t, ws("coração", 63))
-        ov = (f'<path d="M{xs},{y_pe} L{xs},{y_cor+30} Q{xs},{y_cor} 540,{y_cor} M{1080-xs},{y_pe} L{1080-xs},{y_cor+30} Q{1080-xs},{y_cor} 540,{y_cor}" stroke="#ff3a4a" stroke-width="10" stroke-dasharray="18 12" fill="none" opacity="0.85"/>'
-              + coracao(560, 1010, 1.25 + 0.18 * hb + 0.6 * big, 0.4 * hb + big))
-        for xx in (xs, 1080 - xs):
-            ov += f'<circle cx="{xx}" cy="{yb:.0f}" r="40" fill="url(#glow)"/><circle cx="{xx}" cy="{yb:.0f}" r="11" fill="#fff"/>'
+        tc = ws("coração", 63)
+        z = kf(t, [(T["K2"], 2.2), (ws("onde") + 0.2, 2.2), (ws("gravidade", 62.5), 1.0), (tc, 1.0), (tc + 0.35, 1.25)], ease_io)
+        cy = kf(t, [(T["K2"], 1500), (ws("onde") + 0.2, 1500), (ws("gravidade", 62.5), 960), (tc + 0.35, 1000)], ease_io)
+        sobe = ease_io(clamp((t - ws("sangue", 61)) / (tc - ws("sangue", 61))))
+        ov = trajeto_sangue(t, sobe, hb=batida(t, 90), big=pop(t, tc)) + brilho_pes(t, fade(t, T["K2"], ws("sangue", 61) + 0.6))
         hud = titulo("Retorno do sangue", t, T["K2"]) + pill(860, 700, "VENCER A GRAVIDADE", "#7B4FD6", pop(t, ws("vencer")), 30)
-        L.append(("svg", base, cam(540, cyc, z, 0, t), ""))
-        L.append(("xray", corpo, cam(540, cyc, z, 0, t), ""))
-        L.append(("svg", ov, cam(540, cyc, z, 0, t), hud))
-        return L
-    # ---------- L: manda para aquele familiar
+        return camadas_xray(t, tia(t, 540, 1780, 1.55, "frente", PARADA), ov, hud, cam(540, cy, z, 0, t))
+    # ---------- L (orig. 57-61 s): raio-x, pés brilhando, câmera sobe pela perna até o coração grande
     if t < T["M"]:
-        tl = t - T["L"]
-        z = kf(t, [(T["L"], 1.3), (T["L"] + 0.45, 1.0), (ws("familiar"), 1.0), (ws("familiar") + 0.35, 1.18), (ws("pernas", 71), 1.18), (ws("pernas", 71) + 0.3, 1.0)], back_out)
-        pose = gesto(t, [(T["L"], dict(ombro_e=10, ombro_d=10, cotovelo_e=0, cotovelo_d=0)),
-                         (T["L"] + 0.05, dict(ombro_e=10, ombro_d=85, cotovelo_e=0, cotovelo_d=10)),  # aponta
-                         (ws("trabalha", 67) - 0.2, dict(ombro_e=12, ombro_d=12, cotovelo_e=-35, cotovelo_d=-35)),
-                         (ws("entender") - 0.2, dict(ombro_e=30, ombro_d=30, cotovelo_e=45, cotovelo_d=45)),
-                         (ws("pernas", 71), dict(ombro_e=12, ombro_d=12, cotovelo_e=0, cotovelo_d=0))])
-        world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", pose)
+        ttr, tdia = ws("trabalha", 67), ws("dia", 67.9)
+        z = kf(t, [(T["L"], 1.0), (ws("familiar") - 0.2, 1.0), (ttr, 2.0), (tdia + 0.5, 2.5), (T["M"], 2.7)], ease_io)
+        cy = kf(t, [(T["L"], 960), (ws("familiar") - 0.2, 960), (ttr, 1500), (tdia + 0.5, 1030), (T["M"], 1020)], ease_io)
+        sobe = ease_io(clamp((t - ttr) / (tdia + 0.5 - ttr)))
+        ov = trajeto_sangue(t, sobe if t > ttr else 0.0, hb=batida(t, 80), big=0.4 * pop(t, tdia + 0.5)) + brilho_pes(t, fade(t, T["L"] - 0.3, ttr + 0.3))
         hud = titulo("Compartilhe", t, T["L"])
         fa = clamp((t - ws("vídeo", 65.9)) / 1.1)
         if 0 < fa < 1:
             hud += aviao(lerp(200, 1180, ease_io(fa)), lerp(820, 360, fa) - 120 * math.sin(fa * math.pi), 1.1, -18 + 20 * math.sin(fa * 6))
         hud += pill(540, 380, "MANDA PRA ELE(A)!", VERDE, pop(t, ws("aquele", 66)), 38)
-        hud += pill(830, 620, "O DIA INTEIRO EM PÉ", LARANJA, pop(t, ws("dia", 67.9)), 28)
-        hud += relogio(840, 800, pop(t, ws("dia", 67.9)) * 0.7, t * 14, t * 1.2)
-        L.append(("svg", world, cam(540, 1080, z, 0, t), hud))
-        return L
+        hud += pill(540, 1200, "O DIA INTEIRO EM PÉ", LARANJA, pop(t, tdia), 32)
+        return camadas_xray(t, tia(t, 540, 1780, 1.55, "frente", PARADA), ov, hud, cam(540, cy, z, 0, t))
     # ---------- M: CTA (zoom no tronco -> corpo inteiro; zoom de novo no bíceps)
     tm = t - T["M"]
     tz = ws("Me", 78)
@@ -738,9 +683,6 @@ def cena(t):
                      (ws("Cansado") - 0.1, dict(ombro_e=14, ombro_d=14, cotovelo_e=-30, cotovelo_d=-30)),
                      (ws("besteira") - 0.1, dict(ombro_e=12, ombro_d=55, cotovelo_e=0, cotovelo_d=10)),
                      (tz - 0.25, dict(ombro_e=90, ombro_d=90, cotovelo_e=90, cotovelo_d=90))])
-    if t > tz:  # bíceps "pulsando" de orgulho
-        pp = 6 * math.sin((t - tz) * 9) * math.exp(-(t - tz) * 1.2)
-        pose["cotovelo_e"] += pp; pose["cotovelo_d"] += pp
     world = fundo_azul() + tia(t, 540, 1780, 1.55, "frente", pose)
     hud = pill(540, 196, "SIGA A TIA NASTÁCIA", AMARELO, pop(t, T["M"] + 0.1), 44, tc=MARINHO, borda="#fff")
     hud += lixeira(860, 760, pop(t, ws("besteira")) * fade(t, ws("besteira"), tz + 0.2), t) + icone_x(930, 690, pop(t, ws("besteira") + 0.2) * 0.6 * fade(t, ws("besteira"), tz + 0.2))
