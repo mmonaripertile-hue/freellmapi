@@ -1,0 +1,4 @@
+Leitor de texto: PP-OCRv6 (PaddlePaddle), licença Apache 2.0, https://huggingface.co/PaddlePaddle
+acha.onnx = PP-OCRv6_small_det · le.onnx = PP-OCRv6_small_rec · confere.onnx = PP-OCRv6_tiny_rec
+Motor: onnxruntime-web 1.31.1 (Microsoft, licença MIT)
+palavras.gz = lista do pacote an-array-of-portuguese-words (MIT)
