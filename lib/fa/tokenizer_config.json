@@ -1,0 +1,1 @@
+{"source_lang": "fa", "target_lang": "itc", "unk_token": "<unk>", "eos_token": "</s>", "pad_token": "<pad>", "model_max_length": 512, "sp_model_kwargs": {}, "separate_vocabs": false, "name_or_path": "marian-models/opusTCv20210807_transformer-big_2022-07-23/fa-itc", "tokenizer_class": "MarianTokenizer"}
