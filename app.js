@@ -449,7 +449,8 @@ al.onpointermove=e=>{if(!P.has(e.pointerId))return;const p=pt(e);P.set(e.pointer
 al.onpointerup=al.onpointercancel=e=>{P.delete(e.pointerId);if(puxa){puxa=null;fim()}};
 for(const[i,f]of[['poK',v=>a=>a.k=v],['poW',v=>a=>el().fina?a.e=v:a.w=v]]){let on=false;$(i).oninput=e=>{if(!on){on=true;guarda()}muda(f(+e.target.value))};$(i).onchange=()=>{on=false;fim()}}
 const passo=(x,y)=>{if(!el()?.v)return;guarda();muda(a=>{a.x=(a.x||0)+x;a.y=(a.y||0)+y});fim()};
-$('poL').onclick=()=>passo(-6,0);$('poR').onclick=()=>passo(6,0);$('poT').onclick=()=>passo(0,-6);$('poB').onclick=()=>passo(0,6);
+/* um toque anda 2 pontos de 1080; segurar o dedo anda sem parar */
+for(const[i,x,y]of[['poL',-2,0],['poR',2,0],['poT',0,-2],['poB',0,2]]){const b=$(i);let t=0,foi=false;const para_=()=>{clearTimeout(t);t=0;if(foi)fim()},anda=()=>{if(!el()?.v||!$('po').open)return para_();if(!foi){foi=true;guarda()}muda(a=>{a.x=(a.x||0)+x;a.y=(a.y||0)+y});t=setTimeout(anda,45)};b.onpointerdown=()=>{clearTimeout(t);foi=false;t=setTimeout(anda,400)};b.onpointerup=b.onpointercancel=b.onpointerleave=para_;b.oncontextmenu=e=>e.preventDefault();b.onclick=()=>{if(foi){foi=false;return}passo(x,y)}}
 $('poM').onclick=()=>{const b=caixaDe(sel);if(b)passo(540-b[0]-b[2]/2,0)};
 $('poV').onclick=()=>{const v=!el().v;guarda();adj().v=v;mudou=true;pinta();fim()};
 $('poU').onclick=()=>{const a=hist.pop();if(a){bota(a);mudou=true;pinta();fim()}};
