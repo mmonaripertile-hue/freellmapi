@@ -1,5 +1,0 @@
-Tradutor persa -> portugues.
-Modelo original: Helsinki-NLP/opus-mt-tc-big-fa-itc (projeto OPUS-MT, Universidade de Helsinki)
-https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-fa-itc
-Licenca: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
-Alteracoes: convertido para ONNX, compactado em 4 bits e dividido em partes.
